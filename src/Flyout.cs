@@ -52,7 +52,20 @@ namespace HaTaskbar
 
             var open = new Button { Content = L.T("Home Assistant öffnen") };
             open.SetResourceReference(StyleProperty, "Quiet");
-            open.Click += delegate { App.Me.OpenHa(); Finish(); };
+            open.Click += delegate
+            {
+                var doors = App.Me.Doors().ToList();
+                if (doors.Count == 1) { doors[0].Value(); Finish(); return; }
+                var m = new ContextMenu { PlacementTarget = open, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+                foreach (var door in doors)
+                {
+                    Action go = door.Value;
+                    var entry = new MenuItem { Header = door.Key };
+                    entry.Click += delegate { go(); Finish(); };
+                    m.Items.Add(entry);
+                }
+                m.IsOpen = true;
+            };
             var set = new Button { Content = L.T("Einstellungen") };
             set.SetResourceReference(StyleProperty, "Quiet");
             set.Click += delegate { Finish(); App.Me.OpenSettings(); };
@@ -82,9 +95,9 @@ namespace HaTaskbar
 
             hoverDelay.Tick += delegate { hoverDelay.Stop(); ShowPreview(); };
             changed = delegate { Dispatcher.BeginInvoke(new Action(Update)); };
-            App.Me.Client.Changed += changed;
+            App.Me.Hub.Changed += changed;
             Closing += delegate { closing = true; };
-            Closed += delegate { App.Me.Client.Changed -= changed; HidePreview(); };
+            Closed += delegate { App.Me.Hub.Changed -= changed; HidePreview(); };
             // Verzoegert: Schliessen mitten im Fensterwechsel naehme dem angeklickten Fenster den Fokus wieder weg
             Deactivated += delegate { Dispatcher.BeginInvoke(new Action(Finish)); };
             KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) Finish(); };
@@ -101,8 +114,7 @@ namespace HaTaskbar
             foreach (Action a in updaters) a();
             var big = preview as ChartWindow;
             if (big != null) big.Refresh();
-            var c = App.Me.Client;
-            ShowStatus(c.Status == Link.Online ? "" : c.Status == Link.Connecting ? L.T("Verbinde …") : L.T("Nicht verbunden. ") + c.Error);
+            ShowStatus(App.Me.Hub.Trouble() ?? "");
         }
 
         void ShowStatus(string s)
@@ -114,7 +126,7 @@ namespace HaTaskbar
         async void Call(string domain, string service, string entity, Dict data)
         {
             string err = null;
-            try { await App.Me.Client.CallService(domain, service, entity, data); }
+            try { await App.Me.Hub.CallService(domain, service, entity, data); }
             catch (Exception e) { err = L.T("Nicht ausgeführt: ") + e.Message; }
             if (err == null || closing) return;  // den neuen Zustand meldet Home Assistant selbst
             ForceUpdate();
@@ -129,12 +141,9 @@ namespace HaTaskbar
             reset = false;
         }
 
-        static EntityState State(Item i) { return App.Me.Client.Get(i.Entity); }
+        static EntityState State(Item i) { return App.Me.Hub.Get(i.Entity); }
 
-        static bool Usable(EntityState s)
-        {
-            return App.Me.Client.Status == Link.Online && s != null && s.State != "unavailable";
-        }
+        static bool Usable(EntityState s) { return s != null && s.Usable; }
 
         // ---------- Gruppen ----------
 
@@ -436,12 +445,17 @@ namespace HaTaskbar
             return box;
         }
 
-        async void LoadCharts()
+        // Jedes System fuer sich: ein langsames haelt die anderen nicht auf
+        void LoadCharts()
         {
-            if (charts.Count == 0) return;
+            foreach (var g in charts.Keys.GroupBy(App.Me.Hub.Of).ToList()) if (g.Key != null) LoadCharts(g.Key, g.ToList());
+        }
+
+        async void LoadCharts(HaClient from, List<string> ids)
+        {
             try
             {
-                var loaded = await History.Load(App.Me.Client, charts.Keys.ToList(), App.Me.Cfg.ChartHours);
+                var loaded = await History.Load(from, ids, App.Me.Cfg.ChartHours);
                 if (closing) return;
                 foreach (var c in loaded)
                 {

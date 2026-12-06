@@ -23,15 +23,14 @@ namespace HaTaskbar
             public Deed Deed;
         }
 
-        static Dictionary<string, string> rooms;  // gilt fuer eine Verbindung
-        static object roomsOf;
-
         readonly TextBox box = new TextBox { FontSize = 18, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0, 4, 0, 4) };
         readonly StackPanel list = new StackPanel();
         readonly TextBlock note = App.Text("", 12, "Dim");
         readonly Ask ask = new Ask();
         readonly DispatcherTimer lapse = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Ask.Seconds) };
-        List<Hit> all, shown = new List<Hit>();
+        readonly List<Hit> all = new List<Hit>();
+        List<Hit> shown = new List<Hit>();
+        int loading;
         int at;
         bool closing;
 
@@ -59,7 +58,7 @@ namespace HaTaskbar
             p.Children.Add(note);
             Content = App.Frame(p);
 
-            box.TextChanged += delegate { at = 0; ask.Forget(); Find(); };
+            box.TextChanged += delegate { at = 0; ask.Forget(); Find(null); };
             PreviewKeyDown += Keys;
             lapse.Tick += delegate { lapse.Stop(); Draw(); };
             Closing += delegate { closing = true; lapse.Stop(); };
@@ -69,40 +68,46 @@ namespace HaTaskbar
 
         public void Finish() { if (!closing) Close(); }
 
-        async void Load()
+        // Jedes System fuer sich: was schon da ist, laesst sich gleich bedienen
+        void Load()
         {
             note.Text = L.T("Lade …");
-            HaClient c = App.Me.Client;
-            string err = null;
-            try
-            {
-                var states = await c.GetAll();
-                all = states.Select(k =>
-                {
-                    Item own = App.Me.Cfg.Items.FirstOrDefault(i => i.Entity == k.Key);
-                    string friendly = k.Value.A("friendly_name") ?? k.Key;
-                    return new Hit { Id = k.Key, Friendly = friendly, Name = own == null || string.IsNullOrEmpty(own.Name) ? friendly : own.Name, State = k.Value, Own = own, Deed = Deed.For(k.Key, k.Value) };
-                }).ToList();
-            }
-            catch (Exception e) { err = e.Message; }
-            if (closing) return;
-            if (err != null) { note.Text = L.T("Suche nicht möglich: ") + err; return; }
-            SetRooms();
-            Find();
-            object on = c.Connection;
-            if (rooms != null && roomsOf == on) return;
-            try { rooms = await c.Rooms(); roomsOf = on; }
-            catch (Exception) { return; }  // ohne Raeume sucht es sich auch
-            if (closing) return;
-            SetRooms();
-            Find();
+            HaClient[] on = App.Me.Hub.All.Where(c => c.Connection != null).ToArray();
+            if (on.Length == 0) on = new[] { App.Me.Client };  // meldet, dass die Verbindung fehlt
+            loading = on.Length;
+            foreach (HaClient c in on) Load(c);
         }
 
-        void SetRooms()
+        async void Load(HaClient c)
         {
+            string err = null, place = c.Home.Id == null ? null : c.Title;
+            var mine = new List<Hit>();
+            try
+            {
+                foreach (var k in await c.GetAll())
+                {
+                    Item own = App.Me.Cfg.Items.FirstOrDefault(i => i.Entity == k.Key);
+                    string friendly = EntityDialog.NameOf(k.Key, k.Value);
+                    mine.Add(new Hit { Id = k.Key, Friendly = friendly, Name = own == null || string.IsNullOrEmpty(own.Name) ? friendly : own.Name, Room = place, State = k.Value, Own = own, Deed = Deed.For(k.Key, k.Value) });
+                }
+            }
+            catch (Exception e) { err = e.Message; }
+            loading--;
+            if (closing) return;
+            all.AddRange(mine);
+            if (err != null && all.Count == 0 && loading == 0) { note.Text = L.T("Suche nicht möglich: ") + err; return; }
+            Find(Chosen);
+            if (err != null) return;
+            Dictionary<string, string> rooms;
+            try { rooms = await c.Rooms(false); }
+            catch (Exception) { return; }  // ohne Raeume sucht es sich auch
+            if (closing) return;
             string r;
-            if (rooms != null) foreach (Hit h in all) h.Room = rooms.TryGetValue(h.Id, out r) ? r : null;
+            foreach (Hit h in mine) if (rooms.TryGetValue(h.Id, out r)) h.Room = r;
+            Find(Chosen);
         }
+
+        Hit Chosen { get { return at < shown.Count ? shown[at] : null; } }
 
         // ---------- Treffer ----------
 
@@ -120,22 +125,28 @@ namespace HaTaskbar
             {
                 int q = Math.Max(Quality(h.Name, w), Quality(h.Friendly, w)) * 3;
                 if (q == 0) q = Quality(h.Room, w) * 2;
-                if (q == 0) q = Quality(h.Id, w);
+                if (q == 0) q = Quality(Hub.Plain(h.Id), w);
                 if (q == 0) return 0;
                 sum += q;
             }
             return sum + (h.Deed != null ? 12 : 0) + (h.Own != null ? 8 : 0) + (h.Id.StartsWith("light.", StringComparison.Ordinal) ? 2 : 0) - (h.State.State == "unavailable" ? 30 : 0) + 100;
         }
 
-        void Find()
+        // keep: bleibt ausgewaehlt, wenn waehrend der Anzeige weitere Geraete eintreffen. Enter soll nichts anderes schalten als gerade noch dastand.
+        void Find(Hit keep)
         {
-            if (all == null) return;
+            if (all.Count == 0) return;
             string[] words = box.Text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (words.Length == 0)  // noch nichts getippt: das Schaltbare aus der eigenen Liste
                 shown = App.Me.Cfg.Items.Select(i => all.FirstOrDefault(h => h.Id == i.Entity)).Where(h => h != null && h.Deed != null).Distinct().Take(Max).ToList();
             else
                 shown = all.Select(h => new { h, score = Score(h, words) }).Where(x => x.score > 0).OrderByDescending(x => x.score)
                     .ThenBy(x => x.h.Name, StringComparer.CurrentCultureIgnoreCase).Take(Max).Select(x => x.h).ToList();
+            if (keep != null)
+            {
+                if (!shown.Contains(keep)) { if (shown.Count == Max) shown.RemoveAt(Max - 1); shown.Add(keep); }
+                at = shown.IndexOf(keep);
+            }
             at = Math.Max(0, Math.Min(at, shown.Count - 1));
             Draw();
         }
@@ -146,7 +157,7 @@ namespace HaTaskbar
             list.Children.Clear();
             for (int n = 0; n < shown.Count; n++) list.Children.Add(Line(shown[n], n));
             note.Text = shown.Count > 0 ? L.T("↑ ↓ wählen, Enter ausführen, Esc schließen")
-                : box.Text.Trim() == "" ? L.T("Tippe den Namen eines Geräts oder Raums") : L.T("Keine passende Entität gefunden.");
+                : loading > 0 ? L.T("Lade …") : box.Text.Trim() == "" ? L.T("Tippe den Namen eines Geräts oder Raums") : L.T("Keine passende Entität gefunden.");
         }
 
         string What(Hit h)
@@ -174,7 +185,7 @@ namespace HaTaskbar
             }
             var left = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
             left.Children.Add(App.Text(h.Name, 14, "Fg"));
-            left.Children.Add(App.Text(h.Room == null ? h.Id : h.Room + " · " + h.Id, 12, "Dim"));
+            left.Children.Add(App.Text(h.Room == null ? Hub.Plain(h.Id) : h.Room + " · " + Hub.Plain(h.Id), 12, "Dim"));
             var d = new DockPanel();
             DockPanel.SetDock(right, Dock.Right);
             d.Children.Add(right);
@@ -209,7 +220,7 @@ namespace HaTaskbar
                 if (h.State.State == "unavailable") { Draw(); note.Text = L.T("{0} ist gerade nicht verfügbar.", h.Name); return; }
                 Finish();
                 if (h.Own != null && Format.IsCamera(h.Own)) App.Me.Notifier.TogglePinned(h.Own);
-                else App.Browse(App.Me.Client.Address + "/history?entity_id=" + Uri.EscapeDataString(h.Id));
+                else App.Browse(h.State.From.Address + "/history?entity_id=" + Uri.EscapeDataString(Hub.Plain(h.Id)));
                 return;
             }
             if (h.Deed.Question != null && !ask.Confirmed(h.Id))

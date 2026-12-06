@@ -61,7 +61,7 @@ namespace HaTaskbar
         public async void Run(string entity, string name)
         {
             string err = null;
-            try { await App.Me.Client.CallService(Domain, Service, entity, null); }
+            try { await App.Me.Hub.CallService(Domain, Service, entity, null); }
             catch (Exception e) { err = e.Message; }
             if (err != null) App.Me.Notifier.Show(name, L.T("Nicht ausgeführt: ") + err);
         }

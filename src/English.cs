@@ -60,7 +60,6 @@ namespace HaTaskbar
             { "Keine passende Entität gefunden.", "No matching entity found." },
             { "Einstellungen", "Settings" },
             { "Verbinde …", "Connecting …" },
-            { "Nicht verbunden. ", "Not connected. " },
             { "Nicht verfügbar", "Not available" },
             { "Gemessene Temperatur", "Measured temperature" },
             { "Solltemperatur", "Target temperature" },
@@ -437,6 +436,23 @@ namespace HaTaskbar
             { "Verbunden (zu Hause)", "Connected (at home)" },
             { "Werte mit neuer Gruppe: {0}", "Values with a new group: {0}" },
             { "Zweite Adresse, unter der dein Home Assistant von außerhalb erreichbar ist, z. B. https://…ui.nabu.casa. Zu Hause nimmt die App die erste, sonst diese, und wechselt selbst. Leer lassen, wenn du keine hast.", "Second address where your Home Assistant can be reached from outside, e.g. https://…ui.nabu.casa. At home the app uses the first one, otherwise this one, and switches by itself. Leave it empty if you have none." },
-            { "Überschriften zum Auf- und Zuklappen. Die Gruppe eines Werts wählst du unter Werte → Mehr. Oder übernimm für Werte ohne Gruppe den Raum aus Home Assistant.", "Headings you can expand and collapse. Choose the group of a value under Values → More. Or use the area from Home Assistant for values without a group." } };
+            { "Überschriften zum Auf- und Zuklappen. Die Gruppe eines Werts wählst du unter Werte → Mehr. Oder übernimm für Werte ohne Gruppe den Raum aus Home Assistant.", "Headings you can expand and collapse. Choose the group of a value under Values → More. Or use the area from Home Assistant for values without a group." },
+            { "{0} öffnen", "Open {0}" },
+            { "Zuhause", "Home" },
+            { "2. Adresse", "2nd address" },
+            { "2. Adresse übernehmen", "Apply 2nd address" },
+            { "Damit verschwinden auch die Werte dieses Systems: {0}", "This also removes the values of this system: {0}" },
+            { "Diese Adresse gehört schon zu „{0}“. Nimm für dieses System eine andere, z. B. seine IP-Adresse.", "This address already belongs to “{0}”. Use a different one for this system, e.g. its IP address." },
+            { "Meist reicht oben die Adresse, unter der dieses System von außerhalb erreichbar ist, z. B. https://…ui.nabu.casa. Bist du mit dem PC auch dort, trag oben die Adresse im dortigen Netz ein und hier die von außerhalb.", "Usually the address above is enough: the one where this system can be reached from outside, e.g. https://…ui.nabu.casa. If you also use the PC there, enter the local address above and the one from outside here." },
+            { "Name des Systems", "Name of the system" },
+            { "Schließe zuerst die andere Anmeldung ab oder brich sie ab.", "Finish or cancel the other sign-in first." },
+            { "Verbunden (1. Adresse)", "Connected (1st address)" },
+            { "Verbunden (2. Adresse)", "Connected (2nd address)" },
+            { "Wirklich entfernen?", "Really remove?" },
+            { "{0} entfernen", "Remove {0}" },
+            { "Noch ein System", "Another system" },
+            { "Weiteres Home Assistant hinzufügen", "Add another Home Assistant" },
+            { "Der PC meldet sich nur bei „{0}“.", "The PC reports to “{0}” only." },
+            { "Zum Beispiel in der Ferienwohnung oder bei den Eltern. Seine Werte stehen neben deinen, mit eigener Überschrift.", "For example in your holiday home or at your parents’. Its values appear alongside yours, under their own heading." } };
     }
 }

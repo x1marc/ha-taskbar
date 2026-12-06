@@ -23,13 +23,13 @@ namespace HaTaskbar
         CameraWindow camera, pinned;  // nach Ausloeser | vom Benutzer geoeffnet, bleibt stehen
         public event Action CameraChanged;
 
-        void CheckCameras(Config cfg, HaClient client)
+        void CheckCameras(Config cfg, Hub hub)
         {
             var fired = new List<Item>();
             var seen = new Dictionary<string, string>();
             foreach (Item i in cfg.Items)
             {
-                EntityState s = client.Get(i.Trigger);
+                EntityState s = hub.Get(i.Trigger);
                 if (s == null || s.State == "unavailable" || s.State == "unknown") continue;
                 seen[i.Trigger] = s.State;
                 string before;
@@ -129,12 +129,12 @@ namespace HaTaskbar
             }
         }
 
-        public void Check(Config cfg, HaClient client)
+        public void Check(Config cfg, Hub hub)
         {
-            CheckCameras(cfg, client);
+            CheckCameras(cfg, hub);
             foreach (Item i in cfg.Items)
             {
-                EntityState s = client.Get(i.Entity);
+                EntityState s = hub.Get(i.Entity);
                 int? level = Format.Level(i, s);
                 if (level == null) continue;
                 int now = level.Value;
@@ -150,7 +150,8 @@ namespace HaTaskbar
                 if (now > o.Level && tell)
                 {
                     o.Sent[now] = DateTime.UtcNow;
-                    string name = i.Name ?? i.Entity;
+                    string name = i.Name ?? i.Entity, place = hub.Place(i.Entity);
+                    if (place != null) name += " · " + place;
                     if (now == 2) ShowAlarm(name, L.T("Alarm: jetzt ") + Format.Value(i, s), i);
                     else Show(name, L.T("Jetzt ") + Format.Value(i, s), i);
                 }

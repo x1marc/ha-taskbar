@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Threading;
@@ -11,7 +13,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskleiste")]
-[assembly: AssemblyVersion("1.14.0.0")]
+[assembly: AssemblyVersion("1.15.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
@@ -19,7 +21,8 @@ namespace HaTaskbar
     public class App : Application
     {
         public Config Cfg;
-        public readonly HaClient Client = new HaClient();
+        public Hub Hub;
+        public HaClient Client { get { return Hub.Main; } }  // das erste System, auch fuer den PC als Geraet
         public static App Me { get { return (App)Current; } }
         BarWindow bar;
         public Hotkeys Keys { get { return bar.Keys; } }
@@ -27,7 +30,6 @@ namespace HaTaskbar
         public readonly Updates Updates = new Updates();
         SettingsWindow settings;
         bool? light;
-        string subscribed;
         public readonly Notifier Notifier = new Notifier();
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -56,25 +58,26 @@ namespace HaTaskbar
                     return;
                 }
                 L.Use(app.Cfg.Language);
+                app.Hub = new Hub(app.Cfg);
                 app.Startup += delegate
                 {
                     app.CheckTheme();
                     app.bar = new BarWindow();
                     app.bar.Show();
-                    app.Client.Changed += delegate
+                    app.Hub.Changed += delegate
                     {
-                        app.Dispatcher.BeginInvoke(new Action(delegate { app.Notifier.Check(app.Cfg, app.Client); }));
+                        app.Dispatcher.BeginInvoke(new Action(delegate { app.Notifier.Check(app.Cfg, app.Hub); }));
                     };
                     app.Connect();
                     app.Pc = new PcStatus(app.Cfg, app.Client);
                     app.Updates.Start();
-                    if (app.Cfg.GetSecret() == null) app.OpenSettings();
+                    if (app.Cfg.Homes.All(h => h.GetSecret() == null)) app.OpenSettings();
                     ThreadPool.RegisterWaitForSingleObject(show,
                         delegate { app.Dispatcher.BeginInvoke(new Action(app.OpenSettings)); }, null, -1, false);
                 };
                 app.Run();
                 if (app.Pc != null) app.Pc.Stop();
-                app.Client.Stop();
+                app.Hub.Stop();
                 app.Cfg.LastChance();
             }
         }
@@ -144,7 +147,7 @@ namespace HaTaskbar
             Cfg.Save();
             Pc.Reset();
             Updates.Forget();
-            if (Client.Status != Link.Online) Connect();  // die Fehlermeldung stuende sonst noch in der alten Sprache da
+            Hub.Sync(Cfg, c => c.Status != Link.Online);  // die Fehlermeldung stuende sonst noch in der alten Sprache da
             bar.Rebuild();
         }
 
@@ -153,7 +156,7 @@ namespace HaTaskbar
         // Noch einmal dasselbe Kuerzel schliesst sie wieder
         public void OpenSearch()
         {
-            if (Client.Status == Link.NoLogin) { OpenSettings(); return; }
+            if (!Hub.LoggedIn) { OpenSettings(); return; }
             if (search != null) { search.Finish(); return; }
             search = new QuickSearch();
             search.Closed += delegate { search = null; };
@@ -161,10 +164,20 @@ namespace HaTaskbar
             search.Activate();
         }
 
-        public void OpenHa()
+        public void OpenHa() { OpenHa(Client); }
+
+        // Die eingestellte Seite gibt es nur im ersten System
+        void OpenHa(HaClient c)
         {
-            string u = Config.NormalizeUrl(Client.Address);
-            if (u != null) Browse(u + "/" + (Cfg.StartPath ?? "").Trim().TrimStart('/'));
+            string u = Config.NormalizeUrl(c.Address);
+            if (u != null) Browse(u + "/" + (c == Client ? (Cfg.StartPath ?? "").Trim().TrimStart('/') : ""));
+        }
+
+        // Je System ein Eintrag zum Oeffnen im Browser, oder nur einer, wenn es keine weiteren gibt
+        public IEnumerable<KeyValuePair<string, Action>> Doors()
+        {
+            HaClient[] on = Hub.All.Where(c => c == Client || c.Home.Secret != null).ToArray();
+            return on.Select(c => new KeyValuePair<string, Action>(on.Length == 1 ? L.T("Home Assistant öffnen") : L.T("{0} öffnen", c.Title), () => OpenHa(c))).ToList();
         }
 
         public static void Browse(string url)
@@ -173,19 +186,13 @@ namespace HaTaskbar
             catch (Exception e) { Me.Notifier.Show(L.T("Browser nicht geöffnet"), e.Message); }
         }
 
-        string Ids() { return string.Join(",", Cfg.AllIds()); }
+        // Neu verbinden nur, wo sich Adresse, Anmeldung oder Auswahl der Entitaeten geaendert hat
+        public void Connect() { Hub.Sync(Cfg); }
 
-        public void Connect()
-        {
-            subscribed = Ids();
-            Client.Start(Cfg);
-        }
-
-        // Neu verbinden nur, wenn sich die Auswahl der Entitaeten geaendert hat
         public void ItemsChanged()
         {
             Cfg.Save();
-            if (Ids() != subscribed) Connect();
+            Connect();
             bar.Rebuild();
             bar.Keys.Apply(Cfg.Hotkeys);
         }

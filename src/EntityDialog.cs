@@ -46,7 +46,7 @@ namespace HaTaskbar
         {
             Note(L.T("Lade …"));
             string err = null;
-            try { all = (await App.Me.Client.GetAll()).Where(k => domains.Contains(k.Key.Split('.')[0])).ToList(); }
+            try { all = (await App.Me.Hub.GetAll()).Where(k => domains.Contains(k.Key.Split('.')[0])).ToList(); }
             catch (Exception e) { err = e.Message; }
             if (err != null) Note(L.T("Nicht möglich: ") + err);
             else Show(search.Text);
@@ -64,23 +64,25 @@ namespace HaTaskbar
         void Show(string q)
         {
             if (all == null) return;
-            var hits = Search(all, q).OrderBy(k => k.Value.State == "unavailable").ThenBy(k => k.Value.A("friendly_name") ?? k.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var hits = Search(all, q).OrderBy(k => k.Value.State == "unavailable").ThenBy(k => NameOf(k.Key, k.Value), StringComparer.CurrentCultureIgnoreCase).ToList();
             if (hits.Count == 0) { Note(L.T("Keine passende Entität gefunden.")); return; }
             results.Children.Clear();
             foreach (var h in hits.Take(50))
             {
-                string id = h.Key, name = h.Value.A("friendly_name") ?? h.Key;
+                string id = h.Key, name = NameOf(id, h.Value);
                 results.Children.Add(Hit(id, name, name, null, delegate { Entity = id; EntityName = name; DialogResult = true; }));
             }
         }
 
         // ---------- Auch fuer die Suche in den Einstellungen ----------
 
-        // Jedes Wort muss im Namen oder in der Entitaets-ID vorkommen
+        public static string NameOf(string id, EntityState s) { return s.A("friendly_name") ?? Hub.Plain(id); }
+
+        // Jedes Wort muss im Namen, in der Entitaets-ID oder im Namen des Systems vorkommen
         public static IEnumerable<KeyValuePair<string, EntityState>> Search(List<KeyValuePair<string, EntityState>> all, string q)
         {
             string[] words = q.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            return all.Where(k => words.All(w => k.Key.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            return all.Where(k => words.All(w => App.Me.Hub.Label(k.Key).IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 ||
                 (k.Value.A("friendly_name") ?? "").IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0));
         }
 
@@ -95,7 +97,7 @@ namespace HaTaskbar
             }
             var t = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
             t.Children.Add(App.Text(name, 14, "Fg"));
-            t.Children.Add(App.Text(id, 12, "Dim"));
+            t.Children.Add(App.Text(App.Me.Hub.Label(id), 12, "Dim"));
             d.Children.Add(t);
             var b = new Button { Content = d, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             b.SetResourceReference(StyleProperty, "Quiet");

@@ -48,7 +48,7 @@ namespace HaTaskbar
             MouseLeftButtonUp += delegate { Click(); };
             MouseRightButtonUp += delegate { Menu(); };
 
-            App.Me.Client.Changed += delegate { Dispatcher.BeginInvoke(new Action(Refresh)); };
+            App.Me.Hub.Changed += delegate { Dispatcher.BeginInvoke(new Action(Refresh)); };
             hook = delegate { Follow(); };
             SourceInitialized += delegate
             {
@@ -79,7 +79,7 @@ namespace HaTaskbar
             updaters.Clear();
             rotating.Clear();
             if (flyout != null) flyout.Close();
-            var client = App.Me.Client;
+            Hub hub = App.Me.Hub;
             Config cfg = App.Me.Cfg;
             double font = cfg.Size == "s" ? 11.5 : cfg.Size == "l" ? 15 : 13;
             double gap = cfg.Spacing == "s" ? 4 : cfg.Spacing == "l" ? 12 : 7;
@@ -127,7 +127,7 @@ namespace HaTaskbar
                         if (before != null) return;
                         if (d.Question != null ? !ask.Confirmed(i.Entity) : DateTime.UtcNow - tapped < TimeSpan.FromMilliseconds(600)) { lapse.Stop(); lapse.Start(); Refresh(); return; }
                         tapped = DateTime.UtcNow;
-                        if (!Once(i)) before = client.Get(i.Entity);
+                        if (!Once(i)) before = hub.Get(i.Entity);
                         d.Run(i.Entity, name);
                         lapse.Stop(); lapse.Start();
                         Refresh();
@@ -137,7 +137,9 @@ namespace HaTaskbar
                 if (i.Rotate) rotating.Add(cell);
                 updaters.Add(delegate
                 {
-                    EntityState s = client.Get(i.Entity);
+                    EntityState s = hub.Get(i.Entity);
+                    Link link = hub.Status(i.Entity);
+                    cell.Opacity = link == Link.Online || link == Link.NoLogin ? 1 : 0.45;  // veraltete Werte blass
                     string brush = Format.Brush(i, s);
                     val.Text = Format.Value(i, s);
                     if (tap)
@@ -151,7 +153,7 @@ namespace HaTaskbar
                     }
                     ColorChoice.Apply(val, TextBlock.ForegroundProperty, brush);
                     ColorChoice.Apply(icon, TextBlock.ForegroundProperty, brush);
-                    cell.Tag = client.Status != Link.NoLogin && (!i.OnlyWarn || Format.Level(i, s) > 0);
+                    cell.Tag = link != Link.NoLogin && (!i.OnlyWarn || Format.Level(i, s) > 0);
                 });
             }
             var hintText = App.Text("", 12, "Fg");
@@ -164,9 +166,9 @@ namespace HaTaskbar
             // Der Hinweis springt ein, wenn sonst nichts zu sehen und damit nichts anklickbar waere.
             updaters.Add(delegate
             {
-                hintText.Text = client.Status == Link.NoLogin ? L.T("Anmelden …")
+                hintText.Text = !hub.LoggedIn ? L.T("Anmelden …")
                     : cfg.Items.Count == 0 ? L.T("Werte wählen …")
-                    : client.Status == Link.Online && row.Children.Count > 1 ? L.T("Alles in Ordnung") : L.T("Öffnen");
+                    : hub.Trouble() == null && row.Children.Count > 1 ? L.T("Alles in Ordnung") : L.T("Öffnen");
                 hint.Tag = !row.Children.Cast<FrameworkElement>().Any(e => e != hint && (e.Tag as bool?) == true);
             });
             Backdrop();
@@ -176,11 +178,7 @@ namespace HaTaskbar
         void Refresh()
         {
             foreach (Action a in updaters) a();
-            var c = App.Me.Client;
-            row.Opacity = c.Status == Link.Online || c.Status == Link.NoLogin ? 1 : 0.45;  // veraltete Werte blass
-            ToolTip = c.Status == Link.Online ? null
-                : c.Status == Link.Connecting ? L.T("Verbinde mit Home Assistant …")
-                : c.Status == Link.Offline ? L.T("Home Assistant nicht erreichbar: ") + c.Error : c.Error;
+            ToolTip = App.Me.Hub.Trouble();
             Place();
         }
 
@@ -281,7 +279,7 @@ namespace HaTaskbar
             Left = right ? gap.Value / scale - w - 4 : gap.Key / scale + 4;
         }
 
-        static Deed Now(Item i) { return App.Me.Client.Status == Link.Online ? Deed.For(i.Entity, App.Me.Client.Get(i.Entity)) : null; }
+        static Deed Now(Item i) { return App.Me.Hub.Status(i.Entity) == Link.Online ? Deed.For(i.Entity, App.Me.Hub.Get(i.Entity)) : null; }
 
         // Szenen und Taster haben keinen Zustand, nur den Zeitpunkt des letzten Ausloesens
         static bool Once(Item i)
@@ -296,7 +294,7 @@ namespace HaTaskbar
             else Panel();
         }
 
-        static bool Empty { get { return App.Me.Client.Status == Link.NoLogin || App.Me.Cfg.Items.Count == 0; } }
+        static bool Empty { get { return !App.Me.Hub.LoggedIn || App.Me.Cfg.Items.Count == 0; } }
 
         void Panel()
         {
@@ -314,7 +312,7 @@ namespace HaTaskbar
             if (k.Action == "search") { App.Me.OpenSearch(); return; }
             if (k.Action != "entity") { Panel(); return; }
             string d = k.Entity.Split('.')[0], err = null;
-            try { await App.Me.Client.CallService(d, HaClient.Trigger(d), k.Entity, null); }
+            try { await App.Me.Hub.CallService(d, HaClient.Trigger(d), k.Entity, null); }
             catch (Exception e) { err = e.Message; }
             if (err != null) App.Me.Notifier.Show(k.Name ?? k.Entity, L.T("Nicht ausgeführt: ") + err);
         }
@@ -325,7 +323,7 @@ namespace HaTaskbar
             var m = new ContextMenu();
             if (App.Me.Cfg.Click == "ha" && App.Me.Cfg.Items.Count > 0) Add(m, L.T("Werte anzeigen"), false, Panel);
             if (!Empty) Add(m, L.T("Schnellsuche …"), false, App.Me.OpenSearch);
-            Add(m, L.T("Home Assistant öffnen"), false, App.Me.OpenHa);
+            foreach (var door in App.Me.Doors()) Add(m, door.Key, false, door.Value);
             Add(m, L.T("Einstellungen …"), false, App.Me.OpenSettings);
             m.Items.Add(new Separator());
             Add(m, L.T("Rechts anzeigen"), App.Me.Cfg.Side == "right", delegate

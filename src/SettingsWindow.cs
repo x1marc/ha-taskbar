@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -39,12 +38,6 @@ namespace HaTaskbar
         readonly Button updateButton = new Button();
         readonly StackPanel groups = new StackPanel();
         readonly TextBlock groupNote = App.Text("", 13, "Dim");
-        readonly TextBox url = new TextBox(), url2 = new TextBox();
-        readonly TextBlock awayNote = App.Text("", 13, "Dim");
-        readonly PasswordBox token = new PasswordBox();
-        readonly TextBlock status = App.Text("", 13, "Dim");
-        readonly Button login = new Button { Content = L.T("Im Browser anmelden") };
-        readonly Button logout = new Button { Content = L.T("Abmelden") };
         readonly StackPanel items = new StackPanel();
         readonly HashSet<Item> open = new HashSet<Item>();
         readonly TextBox search = new TextBox();
@@ -55,9 +48,8 @@ namespace HaTaskbar
         readonly TextBlock backupNote = App.Text("", 13, "Dim");
         readonly Slider cameraSize = new Slider { Minimum = 240, Width = 190, SmallChange = 20, LargeChange = 80, IsMoveToPointEnabled = true };
         bool syncing;
-        List<KeyValuePair<string, EntityState>> all;
-        CancellationTokenSource loginCts;
-        string lastStatus;
+        List<KeyValuePair<string, EntityState>> all;  // gehoert zu Hub.Version = allOf
+        int allOf;
 
         public SettingsWindow()
         {
@@ -78,26 +70,26 @@ namespace HaTaskbar
             tabs.Items.Add(Tab(L.T("Verhalten"), Behaviour()));
             tabs.Items.Add(Tab(L.T("Sicherung"), Backup()));
             tabs.Items.Add(Tab(L.T("Verbindung"), Connection()));
-            tabs.SelectedIndex = App.Me.Client.Status == Link.NoLogin ? tabs.Items.Count - 1 : 0;
+            tabs.SelectedIndex = !App.Me.Hub.LoggedIn ? tabs.Items.Count - 1 : 0;
             Content = tabs;
 
             search.TextChanged += delegate { find.Stop(); find.Start(); };
             find.Tick += delegate { find.Stop(); Search(); };
             apply.Tick += delegate { apply.Stop(); App.Me.ItemsChanged(); };
-            Action changed = delegate { Dispatcher.BeginInvoke(new Action(ShowStatus)); };
-            App.Me.Client.Changed += changed;
+            Action changed = delegate { Dispatcher.BeginInvoke(new Action(ShowHomes)); };
+            App.Me.Hub.Changed += changed;
             App.Me.Pc.Changed += ShowPc;
             App.Me.Updates.Changed += ShowUpdate;
             App.Me.Notifier.CameraChanged += SyncCamera;
             Closed += delegate
             {
-                App.Me.Client.Changed -= changed;
+                App.Me.Hub.Changed -= changed;
                 App.Me.Pc.Changed -= ShowPc;
                 App.Me.Updates.Changed -= ShowUpdate;
                 App.Me.Notifier.CameraChanged -= SyncCamera;
                 App.Me.Keys.Apply(cfg.Hotkeys);
                 find.Stop();
-                if (loginCts != null) loginCts.Cancel();
+                foreach (HomePanel h in homes.Children.OfType<HomePanel>()) h.Cancel();
                 if (apply.IsEnabled) { apply.Stop(); App.Me.ItemsChanged(); }
             };
             BuildItems();
@@ -105,7 +97,6 @@ namespace HaTaskbar
             BuildKeys();
             ShowPc();
             ShowUpdate();
-            ShowStatus();
         }
 
         // Nach dem Wechsel der Sprache: gleicher Platz, gleicher Reiter
@@ -260,7 +251,7 @@ namespace HaTaskbar
         {
             b.IsEnabled = false;
             Dictionary<string, string> rooms = null;
-            try { rooms = await App.Me.Client.Rooms(); groupNote.Text = ""; }
+            try { rooms = await App.Me.Hub.Rooms(); groupNote.Text = ""; }
             catch (Exception e) { groupNote.Text = L.T("Nicht möglich: ") + e.Message; }
             b.IsEnabled = true;
             if (rooms == null) { BuildGroups(); return; }
@@ -400,6 +391,7 @@ namespace HaTaskbar
             p.Children.Add(Setting(L.T("Diesen PC an Home Assistant melden"),
                 L.T("Legt dort das Gerät „{0}“ an, mit Aktiv, Gesperrt, Akku, Lädt und dem, was du unten wählst. Eingaben werden nie übertragen.", Environment.MachineName),
                 Switch(cfg.PcEnabled, v => { cfg.PcEnabled = v; App.Me.Pc.Reset(); ShowPc(); })));
+            if (cfg.More.Count > 0) p.Children.Add(Wrap(L.T("Der PC meldet sich nur bei „{0}“.", HaClient.TitleOf(cfg))));
             pcNote.TextWrapping = TextWrapping.Wrap;
             pcNote.Margin = new Thickness(0, 12, 0, 8);
             p.Children.Add(pcNote);
@@ -476,57 +468,58 @@ namespace HaTaskbar
             updateButton.IsEnabled = !u.Busy;
         }
 
+        // ---------- Verbindung ----------
+
+        readonly StackPanel homes = new StackPanel();
+
         StackPanel Connection()
         {
             var p = new StackPanel();
-            url.Text = cfg.Url;
-            p.Children.Add(Labeled(L.T("Adresse"), url));
-            login.SetResourceReference(StyleProperty, "Primary");
-            login.Click += delegate { DoLogin(); };
-            logout.Margin = new Thickness(8, 0, 0, 0);
-            logout.Click += delegate { DoLogout(); };
-            status.TextWrapping = TextWrapping.Wrap;
-            status.Margin = new Thickness(12, 0, 0, 0);
-            var line = new DockPanel { Margin = new Thickness(100, 0, 0, 16) };
-            line.Children.Add(login);
-            line.Children.Add(logout);
-            line.Children.Add(status);
-            p.Children.Add(line);
-
-            var use = new Button { Content = L.T("Übernehmen"), Margin = new Thickness(8, 0, 0, 0) };
-            use.Click += delegate { UseToken(); };
-            var tl = new DockPanel();
-            DockPanel.SetDock(use, Dock.Right);
-            tl.Children.Add(use);
-            tl.Children.Add(token);
-            p.Children.Add(Labeled(L.T("Oder Token"), tl));
-            AutomationProperties.SetName(token, L.T("Langlebiges Zugriffstoken"));
-
-            url2.Text = cfg.Url2 ?? "";
-            var take = new Button { Content = L.T("Übernehmen"), Margin = new Thickness(8, 0, 0, 0) };
-            AutomationProperties.SetName(take, L.T("Adresse für unterwegs übernehmen"));
-            take.Click += delegate { UseAway(); };
-            url2.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Enter) UseAway(); };
-            var al = new DockPanel();
-            DockPanel.SetDock(take, Dock.Right);
-            al.Children.Add(take);
-            al.Children.Add(url2);
-            var row = (FrameworkElement)Labeled(L.T("Unterwegs"), al);
-            row.Margin = new Thickness(0, 16, 0, 8);
-            AutomationProperties.SetName(url2, L.T("Adresse für unterwegs"));
-            p.Children.Add(row);
-            TextBlock hint = Wrap(L.T("Zweite Adresse, unter der dein Home Assistant von außerhalb erreichbar ist, z. B. https://…ui.nabu.casa. Zu Hause nimmt die App die erste, sonst diese, und wechselt selbst. Leer lassen, wenn du keine hast."));
-            hint.Margin = new Thickness(100, 0, 0, 8);
-            p.Children.Add(hint);
-            awayNote.TextWrapping = TextWrapping.Wrap;
-            awayNote.Margin = new Thickness(100, 0, 0, 0);
-            p.Children.Add(awayNote);
+            p.Children.Add(homes);
+            BuildHomes();
             return p;
         }
 
+        void BuildHomes()
+        {
+            foreach (HomePanel h in homes.Children.OfType<HomePanel>()) h.Cancel();
+            homes.Children.Clear();
+            foreach (Home h in cfg.Homes)
+            {
+                if (h.Id != null)
+                {
+                    var line = new Border { Height = 1, Margin = new Thickness(0, 20, 0, 20) };
+                    line.SetResourceReference(Border.BackgroundProperty, "Line");
+                    homes.Children.Add(line);
+                }
+                homes.Children.Add(new HomePanel(h, HomeChanged));
+            }
+            var add = new Button { Content = L.T("Weiteres Home Assistant hinzufügen") };
+            add.Click += delegate
+            {
+                cfg.AddHome();
+                App.Me.ItemsChanged();
+                BuildHomes();
+                Dispatcher.BeginInvoke(new Action(delegate { ((FrameworkElement)homes.Children[homes.Children.Count - 1]).BringIntoView(); }), DispatcherPriority.Loaded);
+            };
+            var s = (FrameworkElement)Setting(L.T("Noch ein System"), L.T("Zum Beispiel in der Ferienwohnung oder bei den Eltern. Seine Werte stehen neben deinen, mit eigener Überschrift."), add);
+            s.Margin = new Thickness(0, 20, 0, 0);
+            homes.Children.Add(s);
+        }
+
+        void HomeChanged(bool gone)
+        {
+            all = null;
+            if (gone) { BuildHomes(); BuildGroups(); BuildKeys(); }
+            BuildItems();
+            Later();
+        }
+
+        void ShowHomes() { foreach (HomePanel h in homes.Children.OfType<HomePanel>()) h.ShowStatus(); }
+
         // ---------- Bausteine ----------
 
-        static TextBlock Wrap(string s)
+        public static TextBlock Wrap(string s)
         {
             TextBlock t = App.Text(s, 13, "Dim");
             t.TextWrapping = TextWrapping.Wrap;
@@ -534,7 +527,7 @@ namespace HaTaskbar
             return t;
         }
 
-        static UIElement Labeled(string label, FrameworkElement e)
+        public static UIElement Labeled(string label, FrameworkElement e)
         {
             var d = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             d.Children.Add(new Border { Width = 100, Child = App.Text(label, 14, "Fg") });
@@ -613,13 +606,13 @@ namespace HaTaskbar
         // Knopf, der die gewaehlte Entitaet zeigt und die Auswahl oeffnet
         Button Choose(string title, string current, string[] domains, Action<string, string> set)
         {
-            var b = new Button { Content = App.Text(current ?? L.T("Wählen …"), 13, "Fg"), ToolTip = current };
+            var b = new Button { Content = App.Text(current == null ? L.T("Wählen …") : App.Me.Hub.Label(current), 13, "Fg"), ToolTip = current == null ? null : App.Me.Hub.Label(current) };
             b.Click += delegate
             {
                 var d = new EntityDialog(this, title, domains);
                 if (d.ShowDialog() != true) return;
-                b.Content = App.Text(d.Entity, 13, "Fg");
-                b.ToolTip = d.Entity;
+                b.Content = App.Text(App.Me.Hub.Label(d.Entity), 13, "Fg");
+                b.ToolTip = App.Me.Hub.Label(d.Entity);
                 set(d.Entity, d.EntityName);
                 Later();
             };
@@ -670,7 +663,7 @@ namespace HaTaskbar
             icon.TextAlignment = TextAlignment.Center;
             d.Children.Add(new Border { Width = 26, Margin = new Thickness(0, 0, 4, 0), Child = icon });
             var name = new TextBox { Text = i.Name, Width = 170 };
-            AutomationProperties.SetName(name, L.T("Name für {0}", i.Entity));
+            AutomationProperties.SetName(name, L.T("Name für {0}", App.Me.Hub.Label(i.Entity)));
             name.TextChanged += delegate { i.Name = name.Text; Later(); };
             d.Children.Add(name);
 
@@ -686,9 +679,9 @@ namespace HaTaskbar
                 more.Content = open.Contains(i) ? L.T("Weniger") : L.T("Mehr");
             });
             more.Width = 76;
-            TextBlock id = App.Text(i.Entity, 12, "Dim");
+            TextBlock id = App.Text(App.Me.Hub.Label(i.Entity), 12, "Dim");
             id.Margin = new Thickness(10, 0, 10, 0);
-            id.ToolTip = i.Entity;
+            id.ToolTip = App.Me.Hub.Label(i.Entity);
             d.Children.Add(id);
 
             box.Children.Add(d);
@@ -782,7 +775,7 @@ namespace HaTaskbar
         static string[][] Attributes(Item i)
         {
             var list = new List<string[]> { new[] { "", "Zustand" } };
-            EntityState s = App.Me.Client.Get(i.Entity);
+            EntityState s = App.Me.Hub.Get(i.Entity);
             if (s != null)
                 foreach (var a in s.Attr.OrderBy(k => k.Key, StringComparer.Ordinal))
                     if (a.Value != null && (a.Value is string || a.Value.GetType().IsPrimitive || a.Value is decimal) &&
@@ -897,9 +890,10 @@ namespace HaTaskbar
             results.Children.Clear();
             if (q.Length < 2) return;
             string err = null;
-            if (all == null)
+            int version = App.Me.Hub.Version;
+            if (all == null || allOf != version)
             {
-                try { all = await App.Me.Client.GetAll(); }
+                try { all = await App.Me.Hub.GetAll(); allOf = version; }
                 catch (Exception e) { err = e.Message; }
                 if (q != search.Text.Trim()) return;  // inzwischen weitergetippt: der neue Durchlauf zeigt die Treffer
                 results.Children.Clear();
@@ -910,124 +904,29 @@ namespace HaTaskbar
             if (hits.Count == 0) results.Children.Add(Wrap(L.T("Keine passende Entität gefunden.")));
             foreach (var h in hits.Take(20)) results.Children.Add(Hit(h.Key, h.Value));
             if (hits.Count > 20) results.Children.Add(Wrap(L.T("{0} weitere Treffer. Suche genauer eingrenzen.", hits.Count - 20)));
+            string missing = App.Me.Hub.All.Length > 1 ? App.Me.Hub.Trouble() : null;
+            if (missing != null) results.Children.Add(Wrap(missing));
         }
 
         UIElement Hit(string id, EntityState s)
         {
-            string name = s.A("friendly_name") ?? id;
+            string name = EntityDialog.NameOf(id, s);
             TextBlock v = App.Text(Format.Value(new Item { Entity = id }, s), 13, "Fg");
             v.MaxWidth = 140;
             return EntityDialog.Hit(id, name, L.T("{0} hinzufügen", name), v, delegate
             {
-                cfg.Items.Insert(0, new Item { Entity = id, Name = name });
+                var i = new Item { Entity = id, Name = name };
+                cfg.Items.Insert(0, i);
+                if (App.Me.Hub.Place(id) != null)  // sonst saehe man nicht, dass es aus dem anderen System kommt
+                {
+                    cfg.PutInto(i, App.Me.Hub.Place(id));
+                    BuildGroups();
+                }
                 search.Clear();  // der neue Wert steht jetzt direkt darunter, ganz oben in der Liste
                 results.Children.Clear();
                 BuildItems();
                 Later();
             });
-        }
-
-        // ---------- Verbindung ----------
-
-        void ShowStatus()
-        {
-            if (loginCts != null) return;
-            var c = App.Me.Client;
-            logout.Visibility = cfg.Secret == null ? Visibility.Collapsed : Visibility.Visible;
-            string s = c.Status == Link.Online ? (cfg.Url2 == null ? L.T("Verbunden") : c.Address == cfg.Url ? L.T("Verbunden (zu Hause)") : L.T("Verbunden (unterwegs)"))
-                : c.Status == Link.Connecting ? L.T("Verbinde …")
-                : c.Status == Link.Offline ? L.T("Nicht erreichbar: ") + c.Error
-                : c.Error ?? L.T("Noch nicht angemeldet");
-            if (s == lastStatus) return;  // laufende Messwerte sollen Hinweise nicht ueberschreiben
-            status.Text = lastStatus = s;
-        }
-
-        bool TakeUrl(out string u)
-        {
-            u = Config.NormalizeUrl(url.Text);
-            if (u == null) { status.Text = L.T("Diese Adresse ist ungültig. Beispiel: http://homeassistant.local:8123"); return false; }
-            url.Text = u;
-            return true;
-        }
-
-        // Erst auf Knopfdruck: an eine halb getippte Adresse darf die Anmeldung nicht gehen
-        async void UseAway()
-        {
-            string t = url2.Text.Trim(), u = null;
-            if (t != "")
-            {
-                u = Config.NormalizeUrl(t.Contains("://") ? t : "https://" + t);
-                if (u == null) { awayNote.Text = L.T("Diese Adresse ist ungültig. Beispiel: {0}", "https://example.duckdns.org"); return; }
-                if (u == cfg.Url) { awayNote.Text = L.T("Das ist dieselbe Adresse wie oben."); return; }
-            }
-            url2.Text = u ?? "";
-            awayNote.Text = u == null ? L.T("Gespeichert. Es gilt nur noch die erste Adresse.") : L.T("Prüfe …");
-            cfg.Url2 = u;
-            lastStatus = null;
-            App.Me.Connect();
-            cfg.Save();
-            if (u == null) return;
-            bool ok = await HaClient.Answers(u);
-            if (cfg.Url2 != u) return;
-            awayNote.Text = (ok ? L.T("Gespeichert, Home Assistant antwortet dort.") : L.T("Gespeichert. Von hier aus antwortet dort kein Home Assistant. Im eigenen Netz ist das bei manchen Routern normal, probiere es unterwegs aus."))
-                + (u.StartsWith("http://", StringComparison.Ordinal) ? L.T(" Achtung: Ohne https geht deine Anmeldung unverschlüsselt über die Leitung. Das ist nur über ein VPN in Ordnung.") : "");
-        }
-
-        // Adresse und Zugangsdaten werden nur gemeinsam gespeichert: ein Token geht nie an eine andere Adresse.
-        void SaveLogin(string u, string secret)
-        {
-            if (cfg.Url != u || secret == null) cfg.PcEnabled = false;  // nicht ungefragt beim naechsten Server anmelden
-            if (cfg.Url != u) { cfg.PcHook = null; cfg.PcKnown.Clear(); cfg.PcPush = false; }
-            cfg.Url = u;
-            cfg.SetSecret(secret);
-            App.Me.Pc.Reset();
-            History.Clear();
-            all = null;
-            lastStatus = null;
-            App.Me.Connect();
-            apply.Stop();
-            App.Me.ItemsChanged();
-        }
-
-        async void DoLogin()
-        {
-            if (loginCts != null) { loginCts.Cancel(); return; }
-            string u;
-            if (!TakeUrl(out u)) return;
-            loginCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-            login.Content = L.T("Abbrechen");
-            status.Text = L.T("Warte auf die Anmeldung im Browser …");
-            string err = null, secret = null;
-            try { secret = await Login.Run(u, loginCts.Token); }
-            catch (OperationCanceledException) { err = L.T("Anmeldung abgebrochen"); }
-            catch (Exception e) { err = L.T("Anmeldung fehlgeschlagen: ") + e.GetBaseException().Message; }
-            loginCts = null;
-            login.Content = L.T("Im Browser anmelden");
-            if (secret == null) { status.Text = err; return; }
-            SaveLogin(u, secret);
-            if (IsLoaded) Activate();
-        }
-
-        async void DoLogout()
-        {
-            string old = cfg.GetSecret(), u = cfg.Url, via = App.Me.Client.Address, note = L.T("Abgemeldet");
-            SaveLogin(u, null);
-            // Selbst eingefuegte Token gehoeren dem Benutzer und bleiben in Home Assistant bestehen
-            if (old != null && old.StartsWith("refresh:", StringComparison.Ordinal))
-            {
-                try { await HaClient.Revoke(via, old.Substring(8)); }
-                catch (Exception) { note = L.T("Hier abgemeldet. Home Assistant war nicht erreichbar, der Zugang steht dort noch im Profil unter Sicherheit."); }
-            }
-            if (cfg.Secret == null) status.Text = note;
-        }
-
-        void UseToken()
-        {
-            string u, t = token.Password.Trim();
-            if (t == "") { status.Text = L.T("Bitte zuerst ein Token einfügen."); return; }
-            if (!TakeUrl(out u)) return;
-            token.Clear();
-            SaveLogin(u, "token:" + t);
         }
     }
 }

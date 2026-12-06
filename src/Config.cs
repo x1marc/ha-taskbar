@@ -47,15 +47,14 @@ namespace HaTaskbar
         public bool Closed { get; set; }
     }
 
-    public class Config
+    // Die geerbten Angaben (Adresse, Anmeldung) gehoeren zum ersten Home Assistant
+    public class Config : Home
     {
-        public string Url { get; set; }
-        public string Url2 { get; set; }         // dasselbe Home Assistant von ausserhalb, darf fehlen
+        public List<Home> More { get; set; }     // weitere Systeme, z. B. in der Ferienwohnung
         public string Language { get; set; }     // "de" | "en", leer = wie Windows
         public bool NoUpdateCheck { get; set; }
         public string UpdateSeen { get; set; }   // diese neue Version wurde schon gemeldet
         public string Side { get; set; }         // "left" | "right"
-        public string Secret { get; set; }       // DPAPI-verschluesselt: "refresh:..." oder "token:..."
         public string Size { get; set; }         // "s" | "m" | "l"
         public string Spacing { get; set; }      // "s" | "m" | "l"
         public bool HideLabels { get; set; }
@@ -100,11 +99,30 @@ namespace HaTaskbar
 
         [ScriptIgnore] public int ChartHours { get { return Chart ?? 24; } }
 
-        // Alles, was abonniert werden muss
-        public string[] AllIds()
+        [ScriptIgnore] public IEnumerable<Home> Homes { get { return new Home[] { this }.Concat(More); } }
+
+        // Alles, was bei diesem System abonniert werden muss
+        public string[] IdsOf(Home h)
         {
-            return Items.Select(i => i.Entity).Concat(Items.Select(i => i.Trigger)).Where(x => !string.IsNullOrEmpty(x))
-                .Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            return Items.Select(i => i.Entity).Concat(Items.Select(i => i.Trigger)).Where(x => !string.IsNullOrEmpty(x) && Hub.HomeId(x) == h.Id)
+                .Select(Hub.Plain).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        }
+
+        public Home AddHome()
+        {
+            // Zufaellig statt fortlaufend: sonst meinte eine Sicherung von einem anderen PC womoeglich ein anderes System
+            var h = new Home { Id = Guid.NewGuid().ToString("N").Substring(0, 6), Name = L.T("System {0}", More.Count + 2) };
+            More.Add(h);
+            return h;
+        }
+
+        public void Remove(Home h)
+        {
+            More.Remove(h);
+            Items.RemoveAll(i => Hub.HomeId(i.Entity) == h.Id);
+            foreach (Item i in Items) if (i.Trigger != null && Hub.HomeId(i.Trigger) == h.Id) i.Trigger = null;
+            foreach (Hotkey k in Hotkeys) if (k.Entity != null && Hub.HomeId(k.Entity) == h.Id) k.Entity = k.Name = null;
+            Groups.RemoveAll(g => g.Name == h.Name && Items.All(i => i.Group != g.Name));  // die beim Hinzufuegen angelegte
         }
 
         [ScriptIgnore] public string FilePath;
@@ -125,6 +143,16 @@ namespace HaTaskbar
         {
             Config c = this;
             if (c.Url == null) c.Url = "http://homeassistant.local:8123";
+            c.Id = null;
+            if (c.More == null) c.More = new List<Home>();
+            c.More.RemoveAll(h => h == null || h.Id == null || !System.Text.RegularExpressions.Regex.IsMatch(h.Id, "^[a-z0-9]{1,12}$"));
+            c.More = c.More.GroupBy(h => h.Id).Select(h => h.First()).ToList();
+            foreach (Home h in c.More)
+            {
+                h.Url = NormalizeUrl(h.Url);
+                h.Url2 = NormalizeUrl(h.Url2);
+                if (h.Url == null) h.Secret = null;
+            }
             if (c.Language != "de" && c.Language != "en") c.Language = null;
             if (c.Side != "right") c.Side = "left";
             if (c.Size != "s" && c.Size != "l") c.Size = "m";
@@ -170,7 +198,7 @@ namespace HaTaskbar
         // ---------- Sichern und Wiederherstellen ----------
 
         // Gehoert zu diesem PC und dieser Anmeldung, kommt nie in eine Sicherung und wird nie daraus uebernommen
-        static readonly string[] Private = { "Secret", "PcHook", "PcId", "PcEnabled", "PcKnown", "PcCommands", "PcPush", "UpdateSeen" };
+        static readonly string[] Private = { "Id", "Secret", "More", "PcHook", "PcId", "PcEnabled", "PcKnown", "PcCommands", "PcPush", "UpdateSeen" };
 
         static IEnumerable<System.Reflection.PropertyInfo> Shared()
         {
@@ -181,6 +209,7 @@ namespace HaTaskbar
         {
             var d = new Dictionary<string, object> { { "Sicherung", "HA Taskleiste" } };
             foreach (var p in Shared()) d[p.Name] = p.GetValue(this, null);
+            d["More"] = More.Select(h => new Home { Id = h.Id, Name = h.Name, Url = h.Url, Url2 = h.Url2 }).ToList();
             File.WriteAllText(path, new JavaScriptSerializer().Serialize(d), new UTF8Encoding(false));
         }
 
@@ -212,6 +241,14 @@ namespace HaTaskbar
             L.Use(Language);
             Url = keep;
             Url2 = keep2;
+            // Ebenso bei weiteren Systemen: angemeldete bleiben, wie sie sind, auch wenn die Sicherung sie nicht kennt
+            More = More.Where(h => h.Secret != null).ToList();
+            foreach (Home h in from.More)
+            {
+                Home mine = More.FirstOrDefault(x => x.Id == h.Id);
+                if (mine != null) mine.Name = h.Name;
+                else More.Add(new Home { Id = h.Id, Name = h.Name, Url = h.Url, Url2 = h.Url2 });
+            }
         }
 
         DispatcherTimer again;
@@ -253,9 +290,6 @@ namespace HaTaskbar
             else File.Move(tmp, FilePath);
         }
 
-        public void SetSecret(string plain) { Secret = Protect(plain); }
-        public string GetSecret() { return Unprotect(Secret); }
-
         public static string Protect(string plain)
         {
             return plain == null ? null : Convert.ToBase64String(
@@ -274,11 +308,24 @@ namespace HaTaskbar
             catch (FormatException) { return null; }
         }
 
-        // Liefert die bereinigte Basis-URL oder null, wenn sie ungueltig ist.
+        // Adresse im eigenen Netz? Nur dort ist http ueblich.
+        public static bool IsLocal(string url)
+        {
+            Uri u;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out u)) return false;
+            if (u.IsLoopback || u.HostNameType == UriHostNameType.Dns && (!u.Host.Contains(".") || new[] { ".local", ".lan", ".home", ".internal", ".home.arpa", ".fritz.box" }.Any(e => u.Host.EndsWith(e, StringComparison.OrdinalIgnoreCase)))) return true;
+            System.Net.IPAddress ip;
+            if (!System.Net.IPAddress.TryParse(u.Host.Trim('[', ']'), out ip)) return false;
+            byte[] b = ip.GetAddressBytes();
+            return b.Length == 16 ? ip.IsIPv6LinkLocal || (b[0] & 0xfe) == 0xfc
+                : b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && (b[1] & 0xf0) == 16 || b[0] == 169 && b[1] == 254;
+        }
+
+        // Liefert die bereinigte Basis-URL oder null, wenn sie ungueltig ist. Ohne Angabe gilt im eigenen Netz http, sonst https.
         public static string NormalizeUrl(string s)
         {
             s = (s ?? "").Trim().TrimEnd('/');
-            if (s.Length > 0 && s.IndexOf("://", StringComparison.Ordinal) < 0) s = "http://" + s;
+            if (s.Length > 0 && s.IndexOf("://", StringComparison.Ordinal) < 0) s = (IsLocal("http://" + s) ? "http://" : "https://") + s;
             Uri u;
             if (!Uri.TryCreate(s, UriKind.Absolute, out u)) return null;
             if (u.Scheme != "http" && u.Scheme != "https") return null;

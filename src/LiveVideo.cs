@@ -75,7 +75,7 @@ namespace HaTaskbar
         {
             try
             {
-                string url = await App.Me.Client.StreamUrl(entity);
+                string url = await App.Me.Hub.StreamUrl(entity);
                 var http = new HttpClient(new ShortSegments());
                 AdaptiveMediaSourceCreationResult r = null;
                 // Schlaeft die Kamera noch, antwortet Home Assistant anfangs mit "nicht gefunden"

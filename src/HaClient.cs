@@ -18,6 +18,10 @@ namespace HaTaskbar
     {
         public string State;
         public Dict Attr = new Dict();
+        public HaClient From;
+        // Verbunden und vom Geraet selbst nicht abgemeldet: laesst sich bedienen
+        public bool Usable { get { return From != null && From.Status == Link.Online && State != "unavailable"; } }
+
         public double? N(string key)
         {
             double v;
@@ -29,7 +33,7 @@ namespace HaTaskbar
 
         public EntityState With(double value)
         {
-            return new EntityState { State = value.ToString(System.Globalization.CultureInfo.InvariantCulture), Attr = Attr };
+            return new EntityState { State = value.ToString(System.Globalization.CultureInfo.InvariantCulture), Attr = Attr, From = From };
         }
 
         public string A(string key)
@@ -74,10 +78,31 @@ namespace HaTaskbar
         string login;
         readonly SemaphoreSlim nudge = new SemaphoreSlim(0);  // das Netzwerk hat sich geaendert
 
-        public HaClient()
+        public readonly Home Home;
+        public string Started;         // womit zuletzt verbunden wurde, fuer Hub.Sync
+        public volatile int Sessions;  // zaehlt die gelungenen Verbindungen
+
+        public HaClient(Home home)
         {
-            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += delegate { nudge.Release(); };
+            Home = home;
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += Nudge;
         }
+
+        void Nudge(object s, EventArgs e) { nudge.Release(); }
+
+        // Das System wurde entfernt
+        public void Dispose()
+        {
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= Nudge;
+            Stop();
+            Changed = null;
+        }
+
+        public static string TitleOf(Home h) { return !string.IsNullOrWhiteSpace(h.Name) ? h.Name : h.Id == null ? L.T("Zuhause") : "Home Assistant"; }
+        public string Title { get { return TitleOf(Home); } }
+
+        // Name einer Entitaet dieses Systems in der App
+        public string Full(string id) { return Home.Id == null ? id : id + "@" + Home.Id; }
 
         // Adresse der jetzigen Verbindung: zu Hause oder unterwegs
         public string Address { get { return baseUrl; } }
@@ -135,18 +160,17 @@ namespace HaTaskbar
             return new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 200 };
         }
 
-        public void Start(Config cfg)
+        public void Start(string[] ids)
         {
             Stop();
             States = new ConcurrentDictionary<string, EntityState>();
-            baseUrl = cfg.Url;
-            string secret = cfg.GetSecret();
+            baseUrl = Home.Url;
+            string secret = Home.GetSecret();
             if (secret == null) { Set(Link.NoLogin, null); return; }
             cts = new CancellationTokenSource();
             CancellationToken ct = cts.Token;
-            string home = cfg.Url, away = cfg.Url2 == cfg.Url ? null : cfg.Url2;
+            string home = Home.Url, away = Home.Url2 == Home.Url ? null : Home.Url2;
             login = secret;
-            string[] ids = cfg.AllIds();
             var states = States;
             Set(Link.Connecting, null);
             Task.Run(() => Loop(home, away, secret, ids, states, ct));
@@ -181,7 +205,7 @@ namespace HaTaskbar
             var refused = new Dictionary<string, string>();  // Adresse, die die Anmeldung ablehnt, mit Begruendung
             while (!ct.IsCancellationRequested)
             {
-                string err = null, url = home; bool wasOnline = false, moved = false;
+                string err = null, url = home; bool wasOnline = false, moved = false, lost = false;
                 try
                 {
                     if (away != null && (refused.ContainsKey(home) || !await Answers(home).ConfigureAwait(false))) url = away;
@@ -198,18 +222,20 @@ namespace HaTaskbar
                 {
                     err = e.Message;
                     refused[url] = err;
-                    if (away == null || refused.Count == 2) { if (!ct.IsCancellationRequested) { session = null; Set(Link.NoLogin, err); } return; }
-                    moved = url == home;  // gleich die zweite versuchen
+                    lost = away == null || refused.Count == 2;
+                    moved = !lost && url == home;  // gleich die zweite versuchen
                 }
                 catch (Exception e) { err = e.GetBaseException().Message; }
                 if (ct.IsCancellationRequested) return;
                 session = null;
                 if (moved) { Set(Link.Connecting, null); continue; }
-                Set(Link.Offline, err);
+                // Abgelehnt: erst im naechsten Netzwerk noch einmal. Am anderen Ort kann unter derselben Adresse ein anderes Home Assistant stehen.
+                Set(lost ? Link.NoLogin : Link.Offline, err);
                 wait = wasOnline ? 2 : Math.Min(wait * 2, 60);
                 try
                 {
-                    if (!await nudge.WaitAsync(wait * 1000, ct).ConfigureAwait(false)) continue;
+                    if (lost) while (nudge.Wait(0)) { }
+                    if (!await nudge.WaitAsync(lost ? Timeout.Infinite : wait * 1000, ct).ConfigureAwait(false)) continue;
                     // Anderes Netzwerk: kurz warten, bis es steht, dann alles neu versuchen
                     await Task.Delay(1500, ct).ConfigureAwait(false);
                     while (nudge.Wait(0)) { }
@@ -256,6 +282,8 @@ namespace HaTaskbar
                         await s.Send(new Dict { { "type", "subscribe_entities" }, { "entity_ids", ids } }, null, true).ConfigureAwait(false);
                     states.Clear();
                     session = s;
+                    rooms = null;
+                    Sessions++;
                     online();
                     Set(Link.Online, null);
                     Task ping = Pinger(s);
@@ -336,21 +364,21 @@ namespace HaTaskbar
         }
 
         // Komprimiertes Format von subscribe_entities: a = neu, c = geaendert, r = entfernt
-        static void Apply(Dict ev, ConcurrentDictionary<string, EntityState> states)
+        void Apply(Dict ev, ConcurrentDictionary<string, EntityState> states)
         {
             object o;
             if (ev.TryGetValue("a", out o))
                 foreach (var kv in (Dict)o)
                 {
                     var d = (Dict)kv.Value;
-                    states[kv.Key] = new EntityState { State = Convert.ToString(d["s"]), Attr = d.ContainsKey("a") ? (Dict)d["a"] : new Dict() };
+                    states[kv.Key] = new EntityState { State = Convert.ToString(d["s"]), Attr = d.ContainsKey("a") ? (Dict)d["a"] : new Dict(), From = this };
                 }
             if (ev.TryGetValue("c", out o))
                 foreach (var kv in (Dict)o)
                 {
                     EntityState old;
                     if (!states.TryGetValue(kv.Key, out old)) continue;
-                    var n = new EntityState { State = old.State, Attr = new Dict(old.Attr) };
+                    var n = new EntityState { State = old.State, Attr = new Dict(old.Attr), From = this };
                     object p, x;
                     if (((Dict)kv.Value).TryGetValue("-", out p) && ((Dict)p).TryGetValue("a", out x))
                         foreach (object key in (System.Collections.IEnumerable)x) n.Attr.Remove((string)key);
@@ -468,6 +496,7 @@ namespace HaTaskbar
             }
         }
 
+        // Wie Rooms mit den Namen, die in der App gelten
         public async Task<List<KeyValuePair<string, EntityState>>> GetAll()
         {
             object r = await Need().Call(new Dict { { "type", "get_states" } }).ConfigureAwait(false);
@@ -475,8 +504,8 @@ namespace HaTaskbar
             foreach (object o in (System.Collections.IEnumerable)r)
             {
                 var d = (Dict)o;
-                list.Add(new KeyValuePair<string, EntityState>((string)d["entity_id"],
-                    new EntityState { State = Convert.ToString(d["state"]), Attr = (Dict)d["attributes"] }));
+                list.Add(new KeyValuePair<string, EntityState>(Full((string)d["entity_id"]),
+                    new EntityState { State = Convert.ToString(d["state"]), Attr = (Dict)d["attributes"], From = this }));
             }
             return list;
         }
@@ -485,9 +514,14 @@ namespace HaTaskbar
 
         static string Str(Dict d, string key) { object v; return d.TryGetValue(key, out v) ? v as string : null; }
 
-        // Entitaet -> Raum. Der Raum haengt an der Entitaet selbst oder an ihrem Geraet.
-        public async Task<Dictionary<string, string>> Rooms()
+        volatile Dictionary<string, string> rooms;  // gilt fuer eine Verbindung
+
+        // Entitaet -> Raum. Der Raum haengt an der Entitaet selbst oder an ihrem Geraet. Bei weiteren Systemen steht deren Name davor.
+        public async Task<Dictionary<string, string>> Rooms(bool fresh)
         {
+            Dictionary<string, string> known = rooms;
+            if (known != null && !fresh) return known;
+            string place = Home.Id == null ? "" : Title + " · ";
             var names = Rows(await Call(new Dict { { "type", "config/area_registry/list" } }).ConfigureAwait(false)).ToDictionary(a => Str(a, "area_id"), a => Str(a, "name"));
             var devices = Rows(await Call(new Dict { { "type", "config/device_registry/list" } }).ConfigureAwait(false)).ToDictionary(d => Str(d, "id"), d => Str(d, "area_id"));
             var all = (Dict)await Call(new Dict { { "type", "config/entity_registry/list_for_display" } }).ConfigureAwait(false);
@@ -496,9 +530,9 @@ namespace HaTaskbar
             {
                 string area = Str(e, "ai"), device = Str(e, "di"), name;
                 if (area == null && device != null) devices.TryGetValue(device, out area);
-                if (area != null && names.TryGetValue(area, out name)) r[Str(e, "ei")] = name;
+                if (area != null && names.TryGetValue(area, out name)) r[Full(Str(e, "ei"))] = place + name;
             }
-            return r;
+            return rooms = r;
         }
 
         // Meldet dieses Geraet auch bei Home Assistant ab

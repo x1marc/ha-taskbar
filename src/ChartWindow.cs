@@ -63,7 +63,7 @@ namespace HaTaskbar
             Refresh();
         }
 
-        EntityState State() { return App.Me.Client.Get(item.Entity); }
+        EntityState State() { return App.Me.Hub.Get(item.Entity); }
 
         string Text(EntityState s, double v) { return s == null ? "–" : Format.Value(item, s.With(v)); }
 

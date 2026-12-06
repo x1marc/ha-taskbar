@@ -35,13 +35,14 @@ namespace HaTaskbar
             if (App.Me.Cfg.ChartHours == 0 || i.HideChart || !string.IsNullOrEmpty(i.Attribute)) return false;
             string d = i.Entity.Split('.')[0];
             if (d != "sensor" && d != "number" && d != "input_number") return false;
-            return Format.Number(i, App.Me.Client.Get(i.Entity)) != null;
+            return Format.Number(i, App.Me.Hub.Get(i.Entity)) != null;
         }
 
         public static string Label(int hours) { return hours >= 72 ? L.T("Letzte {0} Tage", hours / 24) : L.T("Letzte {0} Stunden", hours); }
 
         public static void Clear() { cache.Clear(); }
 
+        // ids: mit Kennzeichen des Systems, alle aus diesem einen
         public static async Task<Dictionary<string, Curve>> Load(HaClient client, List<string> ids, int hours)
         {
             DateTime now = DateTime.UtcNow, start = now.AddHours(-hours);
@@ -54,15 +55,15 @@ namespace HaTaskbar
                 else missing.Add(id);
             }
 
-            List<string> stat = missing.Where(id => { EntityState s = client.Get(id); return s != null && s.A("state_class") != null; }).ToList();
+            List<string> stat = missing.Where(id => { EntityState s = client.Get(Hub.Plain(id)); return s != null && s.A("state_class") != null; }).ToList();
             if (stat.Count > 0)
             {
                 var r = (Dict)await client.Call(new Dict {
                     { "type", "recorder/statistics_during_period" }, { "start_time", Iso(start) }, { "end_time", Iso(now) },
-                    { "statistic_ids", stat }, { "period", hours > 24 ? "hour" : "5minute" }, { "types", new[] { "mean", "state" } } });
+                    { "statistic_ids", stat.Select(Hub.Plain).ToList() }, { "period", hours > 24 ? "hour" : "5minute" }, { "types", new[] { "mean", "state" } } });
                 int period = hours > 24 ? 3600 : 300;
                 foreach (var kv in r)
-                    Add(result, client, kv.Key, start, now, hours, period, ((IEnumerable)kv.Value).Cast<Dict>().Select(d => Tuple.Create(Num(d, "start") / 1000 + period / 2, Num(d, "mean") ?? Num(d, "state"))));
+                    Add(result, client, client.Full(kv.Key), start, now, hours, period, ((IEnumerable)kv.Value).Cast<Dict>().Select(d => Tuple.Create(Num(d, "start") / 1000 + period / 2, Num(d, "mean") ?? Num(d, "state"))));
             }
 
             List<string> rest = missing.Where(id => !result.ContainsKey(id)).ToList();
@@ -70,9 +71,9 @@ namespace HaTaskbar
             {
                 var r = (Dict)await client.Call(new Dict {
                     { "type", "history/history_during_period" }, { "start_time", Iso(start) }, { "end_time", Iso(now) },
-                    { "entity_ids", rest }, { "minimal_response", true }, { "no_attributes", true }, { "significant_changes_only", false } });
+                    { "entity_ids", rest.Select(Hub.Plain).ToList() }, { "minimal_response", true }, { "no_attributes", true }, { "significant_changes_only", false } });
                 foreach (var kv in r)
-                    Add(result, client, kv.Key, start, now, hours, 0, ((IEnumerable)kv.Value).Cast<Dict>().Select(d => Tuple.Create(Num(d, "lu") ?? Num(d, "lc"), Num(d, "s"))));
+                    Add(result, client, client.Full(kv.Key), start, now, hours, 0, ((IEnumerable)kv.Value).Cast<Dict>().Select(d => Tuple.Create(Num(d, "lu") ?? Num(d, "lc"), Num(d, "s"))));
             }
             return result;
         }
@@ -95,7 +96,7 @@ namespace HaTaskbar
             double t0 = Unix(start), span = Unix(now) - t0;
             List<Point> pts = raw.Where(p => p.Item1 != null && p.Item2 != null)
                 .Select(p => new Point(Math.Max(0, Math.Min(1, (p.Item1.Value - t0) / span)), p.Item2.Value)).OrderBy(p => p.X).ToList();
-            double? cur = Format.Number(new Item { Entity = id }, client.Get(id));
+            double? cur = Format.Number(new Item { Entity = id }, client.Get(Hub.Plain(id)));
             if (cur != null) pts.Add(new Point(1, cur.Value));  // bis zum jetzigen Wert zeichnen
             if (pts.Count < 2) return;
             double min = pts.Min(p => p.Y), max = pts.Max(p => p.Y);

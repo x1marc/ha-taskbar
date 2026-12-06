@@ -171,7 +171,7 @@ namespace HaTaskbar
             while (!closed)
             {
                 Config cfg = App.Me.Cfg;
-                bool live = cfg.CameraLive && LiveVideo.Possible(App.Me.Client.Get(Item.Entity));
+                bool live = cfg.CameraLive && LiveVideo.Possible(App.Me.Hub.Get(Item.Entity));
                 if (video != null && (!live || video.Error != null))
                 {
                     // Lief es schon, war es wohl nur unterbrochen: gleich noch einmal
@@ -192,7 +192,7 @@ namespace HaTaskbar
                 }
                 try
                 {
-                    byte[] data = await App.Me.Client.Picture(Item.Entity);
+                    byte[] data = await App.Me.Hub.Picture(Item.Entity);
                     BitmapImage b = await Task.Run(() => Decode(data));
                     if (closed) return;
                     if (video != null && video.Playing) continue;  // das Video war schneller
