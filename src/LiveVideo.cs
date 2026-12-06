@@ -208,8 +208,9 @@ namespace HaTaskbar
             class Part { public string Uri; public string Seconds; public bool Break; }
 
             readonly HttpBaseProtocolFilter inner = new HttpBaseProtocolFilter();
-            readonly List<Part> parts = new List<Part>();
-            readonly HashSet<string> seen = new HashSet<string>();
+            readonly List<Part> parts = new List<Part>();       // nur die letzten acht
+            HashSet<string> seen = new HashSet<string>();       // Teilstuecke der vorigen Liste; was daraus verschwindet, kommt nicht wieder
+            int gone, goneBreaks;                               // schon entfernte Teilstuecke und Unterbrechungen
 
             public ShortSegments()
             {
@@ -241,6 +242,7 @@ namespace HaTaskbar
                 string map = null;
                 double longest = 0;
                 bool cut = false;
+                var now = new HashSet<string>();
                 foreach (string line in text.Split('\n').Select(l => l.Trim()))
                 {
                     if (line.StartsWith("#EXT-X-MAP:", StringComparison.Ordinal)) map = line;
@@ -249,17 +251,22 @@ namespace HaTaskbar
                     Match d = Regex.Match(line, @"DURATION=([\d.]+)"), u = Regex.Match(line, "URI=\"([^\"]+)\"");
                     if (!d.Success || !u.Success) continue;
                     longest = Math.Max(longest, double.Parse(d.Groups[1].Value, CultureInfo.InvariantCulture));
-                    if (seen.Add(u.Groups[1].Value)) parts.Add(new Part { Uri = u.Groups[1].Value, Seconds = d.Groups[1].Value, Break = cut });
+                    now.Add(u.Groups[1].Value);
+                    if (!seen.Contains(u.Groups[1].Value)) parts.Add(new Part { Uri = u.Groups[1].Value, Seconds = d.Groups[1].Value, Break = cut });
                     cut = false;
                 }
+                if (now.Count > 0) seen = now;
                 if (parts.Count < 4 || longest == 0) return text;  // Server ohne Teilstuecke oder Video gerade erst gestartet
-                int from = Math.Max(0, parts.Count - 8);
+                int old = Math.Max(0, parts.Count - 8);
+                gone += old;
+                goneBreaks += parts.Take(old).Count(p => p.Break);
+                parts.RemoveRange(0, old);
                 var b = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:6\n");
                 b.Append("#EXT-X-TARGETDURATION:").Append((int)Math.Ceiling(longest)).Append('\n');
-                b.Append("#EXT-X-MEDIA-SEQUENCE:").Append(from).Append('\n');
-                b.Append("#EXT-X-DISCONTINUITY-SEQUENCE:").Append(parts.Take(from).Count(p => p.Break)).Append('\n');
+                b.Append("#EXT-X-MEDIA-SEQUENCE:").Append(gone).Append('\n');
+                b.Append("#EXT-X-DISCONTINUITY-SEQUENCE:").Append(goneBreaks).Append('\n');
                 if (map != null) b.Append(map).Append('\n');
-                foreach (Part p in parts.Skip(from))
+                foreach (Part p in parts)
                 {
                     if (p.Break) b.Append("#EXT-X-DISCONTINUITY\n");
                     b.Append("#EXTINF:").Append(p.Seconds).Append(",\n").Append(p.Uri).Append('\n');

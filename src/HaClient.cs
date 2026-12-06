@@ -54,7 +54,15 @@ namespace HaTaskbar
         public volatile Link Status = Link.NoLogin;
         public volatile string Error;
 
-        static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        static readonly HttpClient Http = NewHttp();
+
+        static HttpClient NewHttp()
+        {
+            // Ueblich sind zwei je Server: zwei haengende Kamerabilder hielten alles andere auf
+            System.Net.ServicePointManager.DefaultConnectionLimit = 10;
+            return new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        }
+
         CancellationTokenSource cts;
         string baseUrl, login;
         volatile Session session;

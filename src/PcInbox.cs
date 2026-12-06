@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -71,7 +70,7 @@ namespace HaTaskbar
                     if (id == "URI" && link == null) continue;
                     c.Buttons.Add(new KeyValuePair<string, Action>(Str(a, "title", 60) ?? id, delegate
                     {
-                        if (link != null) Process.Start(link);
+                        if (link != null) App.Browse(link);
                         else Answer(id, title, text, c.Tag);
                     }));
                 }

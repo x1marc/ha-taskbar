@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -64,6 +63,7 @@ namespace HaTaskbar
 
         public void Remove(string tag)
         {
+            if (tag == null) return;  // sonst traefe es alle Karten ohne Tag
             cards.RemoveAll(c => c.Tag == tag);
             Update();
         }
@@ -196,7 +196,7 @@ namespace HaTaskbar
             {
                 if (c.Expired != null) return;  // nicht aus Versehen abbrechen, dafuer gibt es den Knopf
                 Remove(c);
-                if (c.Link != null) Process.Start(c.Link);
+                if (c.Link != null) App.Browse(c.Link);
             };
             c.View = frame;
         }

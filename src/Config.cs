@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
+using System.Windows.Threading;
 
 namespace HaTaskbar
 {
@@ -177,7 +178,38 @@ namespace HaTaskbar
             Url = keep;
         }
 
+        DispatcherTimer again;
+        int failed;
+
+        // Die Datei kann kurz gesperrt sein (Virenscanner, Datensicherung): dann spaeter noch einmal, statt abzustuerzen
         public void Save()
+        {
+            string why = null;
+            try { Write(); }
+            catch (IOException e) { why = e.Message; }
+            catch (UnauthorizedAccessException e) { why = e.Message; }
+            if (again != null) again.Stop();
+            if (why == null) { failed = 0; return; }
+            if (++failed == 10) App.Me.Notifier.Show("Einstellungen nicht gespeichert", why + " Die App versucht es weiter.");
+            if (again == null)
+            {
+                again = new DispatcherTimer();
+                again.Tick += delegate { Save(); };
+            }
+            again.Interval = TimeSpan.FromSeconds(failed < 10 ? 1 : 30);
+            again.Start();
+        }
+
+        // Beim Beenden: was noch nicht gespeichert werden konnte
+        public void LastChance()
+        {
+            if (failed == 0) return;
+            try { Write(); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        void Write()
         {
             string tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(this), new UTF8Encoding(false));

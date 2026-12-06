@@ -11,7 +11,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskleiste")]
-[assembly: AssemblyVersion("1.11.0.0")]
+[assembly: AssemblyVersion("1.12.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
@@ -72,6 +72,7 @@ namespace HaTaskbar
                 app.Run();
                 if (app.Pc != null) app.Pc.Stop();
                 app.Client.Stop();
+                app.Cfg.LastChance();
             }
         }
 
@@ -125,7 +126,13 @@ namespace HaTaskbar
         public void OpenHa()
         {
             string u = Config.NormalizeUrl(Cfg.Url);
-            if (u != null) Process.Start(u + "/" + (Cfg.StartPath ?? "").Trim().TrimStart('/'));
+            if (u != null) Browse(u + "/" + (Cfg.StartPath ?? "").Trim().TrimStart('/'));
+        }
+
+        public static void Browse(string url)
+        {
+            try { Process.Start(url); }
+            catch (Exception e) { Me.Notifier.Show("Browser nicht geöffnet", e.Message); }
         }
 
         string Ids() { return string.Join(",", Cfg.AllIds()); }

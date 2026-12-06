@@ -260,14 +260,16 @@ namespace HaTaskbar
             bool updating = false, pending = false;
             DateTime hold = DateTime.MinValue;
             var send = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            send.Tick += delegate
+            Action flush = delegate
             {
                 send.Stop();
+                if (!pending) return;
                 pending = false;
                 int pct = (int)Math.Round(sl.Value);
                 if (pct == 0) Call("light", "turn_off", i.Entity, null);
                 else Call("light", "turn_on", i.Entity, new Dict { { "brightness_pct", pct } });
             };
+            send.Tick += delegate { flush(); };
             // Waehrend des Ziehens und kurz danach (Lampe blendet noch) keine Rueckmeldungen uebernehmen
             var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2000) };
             settle.Tick += delegate { settle.Stop(); if (!closing) Update(); };
@@ -280,7 +282,7 @@ namespace HaTaskbar
                 send.Stop(); send.Start();
                 settle.Stop(); settle.Start();
             };
-            Closed += delegate { send.Stop(); settle.Stop(); };
+            Closing += delegate { flush(); settle.Stop(); };  // die letzte Wahl geht nicht verloren
             updaters.Add(delegate
             {
                 EntityState s = State(i);
