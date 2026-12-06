@@ -13,7 +13,6 @@ namespace HaTaskbar
 {
     public class SettingsWindow : Window
     {
-        static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         static readonly string[][] Sizes = { new[] { "s", "Klein" }, new[] { "m", "Normal" }, new[] { "l", "Groß" } };
         static readonly string[][] Spacings = { new[] { "s", "Eng" }, new[] { "m", "Normal" }, new[] { "l", "Weit" } };
         static readonly string[][] Sides = { new[] { "left", "Links" }, new[] { "right", "Rechts" } };
@@ -165,7 +164,7 @@ namespace HaTaskbar
             var preview = new Button { Content = "Vorschau", Margin = new Thickness(12, 0, 0, 0) };
             preview.Click += delegate
             {
-                Item cam = cfg.Items.FirstOrDefault(IsCamera);
+                Item cam = cfg.Items.FirstOrDefault(Format.IsCamera);
                 if (cam == null) App.Me.Notifier.Show("Keine Kamera", "Füge zuerst unter Werte eine Kamera hinzu.");
                 else App.Me.Notifier.TogglePinned(cam);
             };
@@ -424,11 +423,11 @@ namespace HaTaskbar
 
         TextBox NumberInput(double? value, Action<double?> set)
         {
-            var t = new TextBox { Text = value == null ? "" : value.Value.ToString(De), Width = 170 };
+            var t = new TextBox { Text = value == null ? "" : value.Value.ToString(Format.De), Width = 170 };
             t.TextChanged += delegate
             {
                 double v;
-                bool ok = double.TryParse(t.Text.Trim().Replace('.', ',').Replace('−', '-'), NumberStyles.Float, De, out v);
+                bool ok = double.TryParse(t.Text.Trim().Replace('.', ',').Replace('−', '-'), NumberStyles.Float, Format.De, out v);
                 bool bad = !ok && t.Text.Trim() != "";
                 t.SetResourceReference(BorderBrushProperty, bad ? "Warn" : "Line");
                 t.ToolTip = bad ? "Bitte eine Zahl eingeben" : null;
@@ -442,8 +441,6 @@ namespace HaTaskbar
         {
             return Pick(options, value.ToString(), v => set(int.Parse(v)));
         }
-
-        static bool IsCamera(Item i) { return i.Entity.StartsWith("camera.", StringComparison.Ordinal) || i.Entity.StartsWith("image.", StringComparison.Ordinal); }
 
         // Knopf, der die gewaehlte Entitaet zeigt und die Auswahl oeffnet
         Button Choose(string title, string current, string[] domains, Action<string, string> set)
@@ -539,7 +536,7 @@ namespace HaTaskbar
                 icon.Text = Format.Glyph(i);
                 icon.Visibility = icon.Text == "" ? Visibility.Collapsed : Visibility.Visible;
             }));
-            if (IsCamera(i))
+            if (Format.IsCamera(i))
             {
                 Field(g, "Im Aufklappfenster", Switch(!i.HidePanel, v => i.HidePanel = !v));
                 Field(g, "Einblenden bei", Choose("Auslöser für das Kamerabild", i.Trigger, TriggerDomains, (id, n) => { i.Trigger = id; }));
@@ -569,7 +566,7 @@ namespace HaTaskbar
             Field(g, "Im Aufklappfenster", Switch(!i.HidePanel, v => i.HidePanel = !v));
             Field(g, "Im Wechsel zeigen", Switch(i.Rotate, v => i.Rotate = v));
             Field(g, "Verlaufskurve", Switch(!i.HideChart, v => i.HideChart = !v));
-            Field(g, "Kurvenfarbe", new ColorChoice(i.ChartColor, "Wie eingestellt", () => ColorChoice.Valid(i.Color) ? i.Color : ColorChoice.Valid(cfg.ChartColor) ? cfg.ChartColor : "Accent", v => { i.ChartColor = v; Later(); }));
+            Field(g, "Kurvenfarbe", new ColorChoice(i.ChartColor, "Wie eingestellt", () => Format.ChartColor(i, false), v => { i.ChartColor = v; Later(); }));
             return Frame(g);
         }
 
@@ -602,8 +599,8 @@ namespace HaTaskbar
         static string[][] Attributes(Item i)
         {
             var list = new List<string[]> { new[] { "", "Zustand" } };
-            EntityState s;
-            if (App.Me.Client.States.TryGetValue(i.Entity, out s))
+            EntityState s = App.Me.Client.Get(i.Entity);
+            if (s != null)
                 foreach (var a in s.Attr.OrderBy(k => k.Key, StringComparer.Ordinal))
                     if (a.Value != null && (a.Value is string || a.Value.GetType().IsPrimitive || a.Value is decimal) &&
                         a.Key != "friendly_name" && a.Key != "icon" && a.Key != "entity_picture" && a.Key != "attribution")
@@ -725,12 +722,8 @@ namespace HaTaskbar
                 results.Children.Clear();
             }
             if (err != null) { results.Children.Add(Wrap("Suche nicht möglich: " + err)); return; }
-            string[] words = q.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             // Schon vorhandene bleiben waehlbar: dieselbe Entitaet kann mehrere Attribute zeigen
-            var hits = all.Where(k => words.All(w =>
-                    k.Key.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    (k.Value.A("friendly_name") ?? "").IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0))
-                .OrderBy(k => k.Value.State == "unavailable" || k.Value.State == "unknown").ThenBy(k => k.Key).ToList();
+            var hits = EntityDialog.Search(all, q).OrderBy(k => k.Value.State == "unavailable" || k.Value.State == "unknown").ThenBy(k => k.Key).ToList();
             if (hits.Count == 0) results.Children.Add(Wrap("Keine passende Entität gefunden."));
             foreach (var h in hits.Take(20)) results.Children.Add(Hit(h.Key, h.Value));
             if (hits.Count > 20) results.Children.Add(Wrap((hits.Count - 20) + " weitere Treffer. Suche genauer eingrenzen."));
@@ -739,27 +732,16 @@ namespace HaTaskbar
         UIElement Hit(string id, EntityState s)
         {
             string name = s.A("friendly_name") ?? id;
-            var d = new DockPanel();
             TextBlock v = App.Text(Format.Value(new Item { Entity = id }, s), 13, "Fg");
             v.MaxWidth = 140;
-            DockPanel.SetDock(v, Dock.Right);
-            d.Children.Add(v);
-            var t = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
-            t.Children.Add(App.Text(name, 14, "Fg"));
-            t.Children.Add(App.Text(id, 12, "Dim"));
-            d.Children.Add(t);
-            var b = new Button { Content = d, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            b.SetResourceReference(StyleProperty, "Quiet");
-            AutomationProperties.SetName(b, name + " hinzufügen");
-            b.Click += delegate
+            return EntityDialog.Hit(id, name, name + " hinzufügen", v, delegate
             {
                 cfg.Items.Insert(0, new Item { Entity = id, Name = name });
                 search.Clear();  // der neue Wert steht jetzt direkt darunter, ganz oben in der Liste
                 results.Children.Clear();
                 BuildItems();
                 Later();
-            };
-            return b;
+            });
         }
 
         // ---------- Verbindung ----------

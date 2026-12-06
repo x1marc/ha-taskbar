@@ -7,7 +7,7 @@ namespace HaTaskbar
 {
     public static class Format
     {
-        static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+        public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         static readonly Dictionary<string, string> Words = new Dictionary<string, string> {
             {"on","An"},{"off","Aus"},{"open","Offen"},{"closed","Zu"},{"opening","Öffnet"},{"closing","Schließt"},
             {"locked","Verriegelt"},{"unlocked","Offen"},{"home","Zuhause"},{"not_home","Unterwegs"},
@@ -54,10 +54,17 @@ namespace HaTaskbar
         // Farbe fuer Stufe 1 (Warnung) oder 2 (Alarm): eigene des Werts, sonst die allgemeine. i darf fehlen.
         public static string LevelColor(Item i, int level)
         {
-            Config c = App.Me.Cfg;
-            string[] own = level == 2 ? new[] { i == null ? null : i.AlarmColor, c.AlarmColor } : new[] { i == null ? null : i.WarnColor, c.WarnColor };
-            return own.FirstOrDefault(ColorChoice.Valid) ?? (level == 2 ? "Alarm" : "Warn");
+            return level == 2 ? ColorChoice.First("Alarm", i == null ? null : i.AlarmColor, App.Me.Cfg.AlarmColor)
+                : ColorChoice.First("Warn", i == null ? null : i.WarnColor, App.Me.Cfg.WarnColor);
         }
+
+        // own = false: was ohne eigene Kurvenfarbe gaelte
+        public static string ChartColor(Item i, bool own = true)
+        {
+            return ColorChoice.First("Accent", own ? i.ChartColor : null, i.Color, App.Me.Cfg.ChartColor);
+        }
+
+        public static bool IsCamera(Item i) { return i.Entity.StartsWith("camera.", StringComparison.Ordinal) || i.Entity.StartsWith("image.", StringComparison.Ordinal); }
 
         // Fuer ColorChoice.Apply
         public static string Brush(Item i, EntityState s)
@@ -94,7 +101,7 @@ namespace HaTaskbar
         {
             string raw = Raw(i, s);
             if (raw == null) return "–";
-            if (string.IsNullOrEmpty(i.Attribute) && (i.Entity.StartsWith("camera.", StringComparison.Ordinal) || i.Entity.StartsWith("image.", StringComparison.Ordinal))) return "Bild";
+            if (string.IsNullOrEmpty(i.Attribute) && IsCamera(i)) return "Bild";
             double? n = Number(i, s);
             if (n == null) return Word(i, s, raw);
 

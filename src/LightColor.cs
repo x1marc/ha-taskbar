@@ -165,10 +165,10 @@ namespace HaTaskbar
                     double h = (double)x[1];
                     swatches.Children.Add(Swatch((string)x[0], FromHs(h, 100), delegate { Set(delegate { hue.Value = h; sat.Value = 100; }); ChooseHs(); }));
                 }
-                hue = Line(p, "Farbe", 0, 360, Rainbow());
+                hue = Line(p, "Farbe", "Farbe " + name, 0, 360, Rainbow());
                 hue.Value = 30;
                 satEnd = new GradientStop(Colors.Red, 1);
-                sat = Line(p, "Sättigung", 0, 100, new LinearGradientBrush(new GradientStopCollection { new GradientStop(Colors.White, 0), satEnd }, 0));
+                sat = Line(p, "Sättigung", "Sättigung " + name, 0, 100, Fade(satEnd));
                 sat.Value = 100;
                 hue.ValueChanged += delegate
                 {
@@ -180,7 +180,7 @@ namespace HaTaskbar
             }
             if (white)
             {
-                kelvin = Line(p, "Weißton", min, max, new LinearGradientBrush(new GradientStopCollection {
+                kelvin = Line(p, "Weißton", "Weißton " + name, min, max, new LinearGradientBrush(new GradientStopCollection {
                     new GradientStop(Warm, 0), new GradientStop(Neutral, 0.5), new GradientStop(Cold, 1) }, 0));
                 kelvin.SmallChange = 50;
                 kelvin.LargeChange = 500;
@@ -209,11 +209,12 @@ namespace HaTaskbar
             return b;
         }
 
-        Slider Line(StackPanel p, string label, double min, double max, Brush track)
+        // full: Name fuer die Sprachausgabe
+        public static Slider Line(StackPanel p, string label, string full, double min, double max, Brush track)
         {
             var sl = new Slider { Minimum = min, Maximum = max, SmallChange = 2, LargeChange = 10, IsMoveToPointEnabled = true, Background = track };
             sl.SetResourceReference(FrameworkElement.StyleProperty, "Gradient");
-            AutomationProperties.SetName(sl, label + " " + name);
+            AutomationProperties.SetName(sl, full);
             TextBlock t = App.Text(label, 13, "Dim");
             t.Width = 76;
             var d = new DockPanel { Height = 28 };
@@ -230,6 +231,8 @@ namespace HaTaskbar
         {
             return new LinearGradientBrush(new GradientStopCollection(Enumerable.Range(0, 7).Select(n => new GradientStop(FromHs(n * 60, 100), n / 6.0))), 0);
         }
+
+        public static Brush Fade(GradientStop end) { return new LinearGradientBrush(new GradientStopCollection { new GradientStop(Colors.White, 0), end }, 0); }
 
         static Color White(double f)
         {

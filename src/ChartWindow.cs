@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,7 +12,6 @@ namespace HaTaskbar
     // abgelesen wird ueber die kleine Kurve in der Zeile (PointAt).
     public class ChartWindow : Window
     {
-        static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         readonly Item item;
         readonly History.Curve curve;
         readonly Canvas plot = new Canvas();
@@ -29,21 +27,10 @@ namespace HaTaskbar
             this.item = item;
             this.curve = curve;
             Title = "HA Verlauf";
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            AllowsTransparency = true;
-            Background = Brushes.Transparent;
-            ShowInTaskbar = false;
-            ShowActivated = false;
-            Topmost = true;
-            Focusable = false;
+            App.Float(this, true);
             IsHitTestVisible = false;
-            FontFamily = App.Ui;
-            UseLayoutRounding = true;
             SizeToContent = SizeToContent.Height;
             Width = size;
-            Left = Top = -10000;
-            SourceInitialized += delegate { Native.NeverActivate(this); };
             SizeChanged += delegate { place(this); };
 
             TextBlock name = App.Text(item.Name ?? item.Entity, 14, "Fg");
@@ -70,21 +57,13 @@ namespace HaTaskbar
             p.Children.Add(head);
             p.Children.Add(plot);
             p.Children.Add(foot);
-            var frame = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = p };
-            frame.SetResourceReference(Border.BackgroundProperty, "Bg");
-            frame.SetResourceReference(Border.BorderBrushProperty, "Line");
-            Content = frame;
+            Content = App.Frame(p);
 
             Draw(s, color, size - 34);
             Refresh();
         }
 
-        EntityState State()
-        {
-            EntityState s;
-            App.Me.Client.States.TryGetValue(item.Entity, out s);
-            return s;
-        }
+        EntityState State() { return App.Me.Client.Get(item.Entity); }
 
         string Text(EntityState s, double v) { return s == null ? "–" : Format.Value(item, s.With(v)); }
 
@@ -93,7 +72,7 @@ namespace HaTaskbar
         string Clock(double x)
         {
             DateTime t = Time(x);
-            return t.ToString(t.Date == DateTime.Today ? "HH:mm" : "ddd HH:mm", De);
+            return t.ToString(t.Date == DateTime.Today ? "HH:mm" : "ddd HH:mm", Format.De);
         }
 
         // x: Stelle im Zeitraum (0..1), null = jetzt
@@ -188,7 +167,7 @@ namespace HaTaskbar
                 if (x < 0 || x > 1) continue;
                 double px = Math.Round(X(x));
                 Rule(px, 6 + height, px, 10 + height);
-                TextBlock l = Small(curve.Hours > 24 && t.Hour == 0 ? t.ToString("ddd d.", De) : t.ToString("HH:mm", De));
+                TextBlock l = Small(curve.Hours > 24 && t.Hour == 0 ? t.ToString("ddd d.", Format.De) : t.ToString("HH:mm", Format.De));
                 double w = l.DesiredSize.Width, at = px - w / 2;
                 if (at < free || at + w > total) continue;
                 Put(l, at, 12 + height);

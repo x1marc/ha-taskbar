@@ -163,6 +163,32 @@ namespace HaTaskbar
             }
         }
 
+        // Randloses Fenster ueber allen anderen. passive: nimmt nie den Fokus und wartet ausserhalb des Bildschirms auf seinen Platz
+        public static void Float(Window w, bool passive)
+        {
+            w.WindowStyle = WindowStyle.None;
+            w.ResizeMode = ResizeMode.NoResize;
+            w.AllowsTransparency = true;
+            w.Background = Brushes.Transparent;
+            w.ShowInTaskbar = false;
+            w.Topmost = true;
+            w.FontFamily = Ui;
+            w.UseLayoutRounding = true;
+            if (!passive) return;
+            w.ShowActivated = w.Focusable = false;
+            w.Left = w.Top = -10000;
+            w.SourceInitialized += delegate { Native.NeverActivate(w); };
+        }
+
+        // Abgerundete Flaeche, die solche Fenster ausfuellt
+        public static Border Frame(UIElement child)
+        {
+            var b = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = child };
+            b.SetResourceReference(Border.BackgroundProperty, "Bg");
+            b.SetResourceReference(Border.BorderBrushProperty, "Line");
+            return b;
+        }
+
         public static TextBlock Text(string s, double size, string brush)
         {
             var t = new TextBlock { Text = s, FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };

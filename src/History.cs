@@ -35,8 +35,7 @@ namespace HaTaskbar
             if (App.Me.Cfg.ChartHours == 0 || i.HideChart || !string.IsNullOrEmpty(i.Attribute)) return false;
             string d = i.Entity.Split('.')[0];
             if (d != "sensor" && d != "number" && d != "input_number") return false;
-            EntityState s;
-            return App.Me.Client.States.TryGetValue(i.Entity, out s) && Format.Number(i, s) != null;
+            return Format.Number(i, App.Me.Client.Get(i.Entity)) != null;
         }
 
         public static string Label(int hours) { return hours >= 72 ? hours / 24 + " Tage" : hours + " Stunden"; }
@@ -55,7 +54,7 @@ namespace HaTaskbar
                 else missing.Add(id);
             }
 
-            List<string> stat = missing.Where(id => { EntityState s; return client.States.TryGetValue(id, out s) && s.A("state_class") != null; }).ToList();
+            List<string> stat = missing.Where(id => { EntityState s = client.Get(id); return s != null && s.A("state_class") != null; }).ToList();
             if (stat.Count > 0)
             {
                 var r = (Dict)await client.Call(new Dict {
@@ -96,8 +95,7 @@ namespace HaTaskbar
             double t0 = Unix(start), span = Unix(now) - t0;
             List<Point> pts = raw.Where(p => p.Item1 != null && p.Item2 != null)
                 .Select(p => new Point(Math.Max(0, Math.Min(1, (p.Item1.Value - t0) / span)), p.Item2.Value)).OrderBy(p => p.X).ToList();
-            EntityState s;
-            double? cur = client.States.TryGetValue(id, out s) ? Format.Number(new Item { Entity = id }, s) : null;
+            double? cur = Format.Number(new Item { Entity = id }, client.Get(id));
             if (cur != null) pts.Add(new Point(1, cur.Value));  // bis zum jetzigen Wert zeichnen
             if (pts.Count < 2) return;
             double min = pts.Min(p => p.Y), max = pts.Max(p => p.Y);

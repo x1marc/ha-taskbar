@@ -33,15 +33,9 @@ namespace HaTaskbar
         public BarWindow()
         {
             Title = "HA Taskleiste";
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            AllowsTransparency = true;
+            App.Float(this, false);
             Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));  // fast unsichtbar, aber anklickbar
-            ShowInTaskbar = false;
             ShowActivated = false;
-            Topmost = true;
-            FontFamily = App.Ui;
-            UseLayoutRounding = true;
             Left = Top = -10000; Width = Height = 10;
             hover.Child = row;
             Content = hover;
@@ -118,8 +112,7 @@ namespace HaTaskbar
                 if (i.Rotate) rotating.Add(cell);
                 updaters.Add(delegate
                 {
-                    EntityState s;
-                    client.States.TryGetValue(i.Entity, out s);
+                    EntityState s = client.Get(i.Entity);
                     string brush = Format.Brush(i, s);
                     val.Text = Format.Value(i, s);
                     ColorChoice.Apply(val, TextBlock.ForegroundProperty, brush);
@@ -256,13 +249,15 @@ namespace HaTaskbar
 
         void Click()
         {
-            if (App.Me.Client.Status == Link.NoLogin || App.Me.Cfg.Items.Count == 0) { App.Me.OpenSettings(); return; }
-            if (App.Me.Cfg.Click == "ha") App.Me.OpenHa();
+            if (App.Me.Cfg.Click == "ha" && !Empty) App.Me.OpenHa();
             else Panel();
         }
 
+        static bool Empty { get { return App.Me.Client.Status == Link.NoLogin || App.Me.Cfg.Items.Count == 0; } }
+
         void Panel()
         {
+            if (Empty) { App.Me.OpenSettings(); return; }
             if (flyout != null) { flyout.Close(); return; }
             flyout = new Flyout(Left, Top);
             flyout.Closed += delegate { flyout = null; };
@@ -273,19 +268,9 @@ namespace HaTaskbar
         async void RunKey(Hotkey k)
         {
             if (k.Action == "ha") { App.Me.OpenHa(); return; }
-            if (k.Action != "entity")
-            {
-                if (App.Me.Client.Status == Link.NoLogin || App.Me.Cfg.Items.Count == 0) App.Me.OpenSettings();
-                else Panel();
-                return;
-            }
+            if (k.Action != "entity") { Panel(); return; }
             string d = k.Entity.Split('.')[0], err = null;
-            try
-            {
-                if (d == "scene" || d == "script") await App.Me.Client.CallService(d, "turn_on", k.Entity, null);
-                else if (d == "button" || d == "input_button") await App.Me.Client.CallService(d, "press", k.Entity, null);
-                else await App.Me.Client.CallService(d, "toggle", k.Entity, null);
-            }
+            try { await App.Me.Client.CallService(d, HaClient.Trigger(d), k.Entity, null); }
             catch (Exception e) { err = e.Message; }
             if (err != null) App.Me.Notifier.Show(k.Name ?? k.Entity, "Nicht ausgeführt: " + err);
         }

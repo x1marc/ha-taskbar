@@ -18,7 +18,7 @@ namespace HaTaskbar
         readonly Image image = new Image { Stretch = Stretch.Uniform };
         readonly TextBlock note = App.Text("Lade Bild …", 13, "Dim");
         readonly DockPanel caption = new DockPanel();
-        readonly Border frame = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4, 4, 4, 0) };
+        readonly Border frame = App.Frame(null);
         readonly Action<CameraWindow> place;
         double width, aspect = 16 / 9.0;
         readonly TextBlock state = App.Text("", 12, "Dim");
@@ -40,17 +40,8 @@ namespace HaTaskbar
             Item = item;
             this.place = place;
             Title = "HA Kamera";
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            AllowsTransparency = true;
-            Background = Brushes.Transparent;
-            ShowInTaskbar = false;
-            ShowActivated = false;
-            Topmost = true;
-            FontFamily = App.Ui;
-            UseLayoutRounding = true;
+            App.Float(this, true);  // mit Fokus schloesse sich das Aufklappfenster und der Zug braeche ab
             SizeToContent = SizeToContent.WidthAndHeight;
-            Left = Top = -10000;
 
             note.HorizontalAlignment = HorizontalAlignment.Center;
             note.TextWrapping = TextWrapping.Wrap;
@@ -67,13 +58,10 @@ namespace HaTaskbar
             p.Children.Add(pic);
             p.Children.Add(caption);
             frame.Child = p;
-            frame.SetResourceReference(Border.BackgroundProperty, "Bg");
-            frame.SetResourceReference(Border.BorderBrushProperty, "Line");
+            frame.Padding = new Thickness(4, 4, 4, 0);
             Content = frame;
             SetWidth(width);
 
-            Focusable = false;
-            SourceInitialized += delegate { Native.NeverActivate(this); };  // sonst schliesst sich das Aufklappfenster und der Zug bricht ab
             SizeChanged += delegate { if (dragging) KeepAnchor(); else place(this); };
             Closed += delegate { closed = true; StopVideo(); };
             Loaded += delegate { Run(); };
@@ -183,9 +171,7 @@ namespace HaTaskbar
             while (!closed)
             {
                 Config cfg = App.Me.Cfg;
-                EntityState s;
-                App.Me.Client.States.TryGetValue(Item.Entity, out s);
-                bool live = cfg.CameraLive && LiveVideo.Possible(s);
+                bool live = cfg.CameraLive && LiveVideo.Possible(App.Me.Client.Get(Item.Entity));
                 if (video != null && (!live || video.Error != null))
                 {
                     // Lief es schon, war es wohl nur unterbrochen: gleich noch einmal

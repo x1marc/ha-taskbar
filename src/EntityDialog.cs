@@ -64,24 +64,44 @@ namespace HaTaskbar
         void Show(string q)
         {
             if (all == null) return;
-            string[] words = q.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            var hits = all.Where(k => words.All(w => k.Key.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    (k.Value.A("friendly_name") ?? "").IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0))
-                .OrderBy(k => k.Value.State == "unavailable").ThenBy(k => k.Value.A("friendly_name") ?? k.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var hits = Search(all, q).OrderBy(k => k.Value.State == "unavailable").ThenBy(k => k.Value.A("friendly_name") ?? k.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
             if (hits.Count == 0) { Note("Keine passende Entität gefunden."); return; }
             results.Children.Clear();
             foreach (var h in hits.Take(50))
             {
                 string id = h.Key, name = h.Value.A("friendly_name") ?? h.Key;
-                var t = new StackPanel();
-                t.Children.Add(App.Text(name, 14, "Fg"));
-                t.Children.Add(App.Text(id, 12, "Dim"));
-                var b = new Button { Content = t, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-                b.SetResourceReference(StyleProperty, "Quiet");
-                AutomationProperties.SetName(b, name);
-                b.Click += delegate { Entity = id; EntityName = name; DialogResult = true; };
-                results.Children.Add(b);
+                results.Children.Add(Hit(id, name, name, null, delegate { Entity = id; EntityName = name; DialogResult = true; }));
             }
+        }
+
+        // ---------- Auch fuer die Suche in den Einstellungen ----------
+
+        // Jedes Wort muss im Namen oder in der Entitaets-ID vorkommen
+        public static IEnumerable<KeyValuePair<string, EntityState>> Search(List<KeyValuePair<string, EntityState>> all, string q)
+        {
+            string[] words = q.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return all.Where(k => words.All(w => k.Key.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (k.Value.A("friendly_name") ?? "").IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0));
+        }
+
+        // full: Name fuer die Sprachausgabe, right: steht rechts, darf fehlen
+        public static Button Hit(string id, string name, string full, UIElement right, Action click)
+        {
+            var d = new DockPanel();
+            if (right != null)
+            {
+                DockPanel.SetDock(right, Dock.Right);
+                d.Children.Add(right);
+            }
+            var t = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            t.Children.Add(App.Text(name, 14, "Fg"));
+            t.Children.Add(App.Text(id, 12, "Dim"));
+            d.Children.Add(t);
+            var b = new Button { Content = d, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            b.SetResourceReference(StyleProperty, "Quiet");
+            AutomationProperties.SetName(b, full);
+            b.Click += delegate { click(); };
+            return b;
         }
     }
 }

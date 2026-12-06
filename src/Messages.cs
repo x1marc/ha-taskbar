@@ -119,16 +119,10 @@ namespace HaTaskbar
         // Eigenes Fenster statt Windows-Benachrichtigung: erscheint auch, wenn diese in Windows abgeschaltet sind
         void Open()
         {
-            Window w = window = new Window
-            {
-                Title = "HA Hinweis", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true,
-                Background = Brushes.Transparent, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Focusable = false,
-                FontFamily = App.Ui, UseLayoutRounding = true, SizeToContent = SizeToContent.Height, Width = 340, Content = panel,
-                Left = -10000, Top = -10000
-            };
-            w.SourceInitialized += delegate { Native.NeverActivate(w); };
-            w.SizeChanged += delegate { Place(); };
-            w.Show();
+            window = new Window { Title = "HA Hinweis", SizeToContent = SizeToContent.Height, Width = 340, Content = panel };
+            App.Float(window, true);
+            window.SizeChanged += delegate { Place(); };
+            window.Show();
         }
 
         // Unten rechts; steht dort ein Kamerabild, darueber oder, wenn das nicht passt, links daneben
@@ -187,10 +181,10 @@ namespace HaTaskbar
                 }
                 p.Children.Add(row);
             }
-            var frame = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = p, Margin = new Thickness(0, 8, 0, 0) };
-            frame.SetResourceReference(Border.BackgroundProperty, "Bg");
+            Border frame = App.Frame(p);
+            frame.Margin = new Thickness(0, 8, 0, 0);
             ColorChoice.Apply(frame, Border.BorderBrushProperty, c.Color ?? "Accent");
-            frame.ToolTip = c.Link != null ? c.Link : null;
+            frame.ToolTip = c.Link;
             if (c.Link != null) frame.Cursor = System.Windows.Input.Cursors.Hand;
             frame.MouseLeftButtonUp += delegate
             {

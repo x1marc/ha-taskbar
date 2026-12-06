@@ -75,9 +75,11 @@ namespace HaTaskbar
             string url = cfg.Url;
             var off = new[] { "aktiv", "mikrofon", "kamera", "bildschirm", "vollbild" }.Where(registered.Contains);
             var msg = PcSensors.Update(off.ToDictionary(id => id, id => (object)false));
-            try { Task.Run(() => HaClient.PostJson(url + "/api/webhook/" + hook, msg, null)).Wait(2000); }
+            try { Task.Run(() => Post(url, hook, msg)).Wait(2000); }
             catch (AggregateException) { }
         }
+
+        static Task<Dict> Post(string url, string hook, Dict msg) { return HaClient.PostJson(url + "/api/webhook/" + hook, msg, null); }
 
         void Say(string s)
         {
@@ -118,13 +120,12 @@ namespace HaTaskbar
                 foreach (var kv in await Task.Run(() => sensors.Read(groups, slow))) now[kv.Key] = kv.Value;
                 if (asleep) return;
                 var last = sent;  // Aufwachen und Umschalten legen eine neue Liste an, diese hier ist dann hinfaellig
-                string post = url + "/api/webhook/" + hook;
 
                 foreach (var kv in now.Where(x => !registered.Contains(x.Key)).ToList())
                 {
                     // Neu oder wieder eingeschaltet: aktivieren. Sonst gilt, was in Home Assistant eingestellt ist.
                     bool known = cfg.PcKnown.Contains(kv.Key);
-                    await HaClient.PostJson(post, PcSensors.Describe(kv.Key, kv.Value, known ? (bool?)null : false), null);
+                    await Post(url, hook, PcSensors.Describe(kv.Key, kv.Value, known ? (bool?)null : false));
                     registered.Add(kv.Key);
                     last[kv.Key] = kv.Value;
                     if (!known) { cfg.PcKnown.Add(kv.Key); cfg.Save(); }
@@ -134,7 +135,7 @@ namespace HaTaskbar
                 {
                     string g = PcSensors.GroupOf(id);
                     if (g == null || groups.Contains(g)) continue;
-                    if (g != "") await HaClient.PostJson(post, PcSensors.Describe(id, null, true), null);
+                    if (g != "") await Post(url, hook, PcSensors.Describe(id, null, true));
                     registered.Remove(id);
                     last.Remove(id);
                     cfg.PcKnown.Remove(id);
@@ -143,7 +144,7 @@ namespace HaTaskbar
                 var diff = now.Where(kv => !last.ContainsKey(kv.Key) || !Equals(last[kv.Key], kv.Value)).ToDictionary(k => k.Key, k => k.Value);
                 if (diff.Count > 0)
                 {
-                    await HaClient.PostJson(post, PcSensors.Update(diff), null);
+                    await Post(url, hook, PcSensors.Update(diff));
                     foreach (var kv in diff) last[kv.Key] = kv.Value;
                 }
                 Say("Verbunden als Gerät „" + Environment.MachineName + "“" +
@@ -195,9 +196,9 @@ namespace HaTaskbar
             bool want = WantPush;
             if (cfg.PcPush != want)  // legt die Aktion notify.mobile_app_... an oder entfernt sie
             {
-                await HaClient.PostJson(url + "/api/webhook/" + hook, new Dict { { "type", "update_registration" }, { "data", new Dict {
+                await Post(url, hook, new Dict { { "type", "update_registration" }, { "data", new Dict {
                     { "app_data", PushData() }, { "app_version", Version }, { "device_name", Environment.MachineName },
-                    { "manufacturer", "Microsoft" }, { "model", "Windows-PC" }, { "os_version", Environment.OSVersion.Version.ToString() } } } }, null);
+                    { "manufacturer", "Microsoft" }, { "model", "Windows-PC" }, { "os_version", Environment.OSVersion.Version.ToString() } } } });
                 cfg.PcPush = want;
                 cfg.Save();
             }
@@ -250,8 +251,8 @@ namespace HaTaskbar
         {
             string hook = Config.Unprotect(cfg.PcHook);
             if (hook == null) throw new InvalidOperationException("Der PC ist nicht angemeldet.");
-            return HaClient.PostJson(cfg.Url + "/api/webhook/" + hook, new Dict { { "type", "fire_event" },
-                { "data", new Dict { { "event_type", type }, { "event_data", data } } } }, null);
+            return Post(cfg.Url, hook, new Dict { { "type", "fire_event" },
+                { "data", new Dict { { "event_type", type }, { "event_data", data } } } });
         }
 
         async Task<string> Register(string url)

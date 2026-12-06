@@ -290,6 +290,13 @@ namespace HaTaskbar
                 foreach (object id in (System.Collections.IEnumerable)o) { EntityState x; states.TryRemove((string)id, out x); }
         }
 
+        // null = nicht abonniert oder noch nicht gemeldet
+        public EntityState Get(string id)
+        {
+            EntityState s;
+            return !string.IsNullOrEmpty(id) && States.TryGetValue(id, out s) ? s : null;
+        }
+
         Session Need()
         {
             Session s = session;
@@ -321,6 +328,12 @@ namespace HaTaskbar
             };
         }
 
+        // Aktion fuer "ausloesen oder umschalten"
+        public static string Trigger(string domain)
+        {
+            return domain == "button" || domain == "input_button" ? "press" : domain == "scene" || domain == "script" ? "turn_on" : "toggle";
+        }
+
         public Task CallService(string domain, string service, string entity, Dict data)
         {
             return Need().Call(new Dict {
@@ -339,8 +352,8 @@ namespace HaTaskbar
         // Bild einer Kamera. Die Adresse samt Kurzzeit-Schluessel liefert HA im Attribut entity_picture.
         public Task<byte[]> Picture(string entity)
         {
-            EntityState s;
-            string path = States.TryGetValue(entity, out s) ? s.A("entity_picture") : null;
+            EntityState s = Get(entity);
+            string path = s == null ? null : s.A("entity_picture");
             if (path == null || !path.StartsWith("/api/", StringComparison.Ordinal)) throw new InvalidOperationException("Kein Bild");
             return Http.GetByteArrayAsync(baseUrl + path);
         }

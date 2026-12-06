@@ -29,9 +29,8 @@ namespace HaTaskbar
             var seen = new Dictionary<string, string>();
             foreach (Item i in cfg.Items)
             {
-                EntityState s;
-                if (string.IsNullOrEmpty(i.Trigger) || !client.States.TryGetValue(i.Trigger, out s)) continue;
-                if (s.State == "unavailable" || s.State == "unknown") continue;
+                EntityState s = client.Get(i.Trigger);
+                if (s == null || s.State == "unavailable" || s.State == "unknown") continue;
                 seen[i.Trigger] = s.State;
                 string before;
                 if (!triggers.TryGetValue(i.Trigger, out before) || before == s.State) continue;
@@ -135,8 +134,7 @@ namespace HaTaskbar
             CheckCameras(cfg, client);
             foreach (Item i in cfg.Items)
             {
-                EntityState s;
-                client.States.TryGetValue(i.Entity, out s);
+                EntityState s = client.Get(i.Entity);
                 int? level = Format.Level(i, s);
                 if (level == null) continue;
                 int now = level.Value;

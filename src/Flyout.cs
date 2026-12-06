@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -34,14 +33,7 @@ namespace HaTaskbar
         {
             Config cfg = App.Me.Cfg;
             Title = "Home Assistant";
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            AllowsTransparency = true;
-            Background = Brushes.Transparent;
-            ShowInTaskbar = false;
-            Topmost = true;
-            FontFamily = App.Ui;
-            UseLayoutRounding = true;
+            App.Float(this, false);
             SizeToContent = SizeToContent.Height;
             Width = cfg.PanelWidth == "s" ? 340 : cfg.PanelWidth == "l" ? 500 : 410;
             MaxHeight = Math.Max(200, barTop - 20);
@@ -74,10 +66,7 @@ namespace HaTaskbar
             dock.Children.Add(status);
             dock.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
 
-            var frame = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = dock };
-            frame.SetResourceReference(Border.BackgroundProperty, "Bg");
-            frame.SetResourceReference(Border.BorderBrushProperty, "Line");
-            Content = frame;
+            Content = App.Frame(dock);
 
             hoverDelay.Tick += delegate { hoverDelay.Stop(); ShowPreview(); };
             changed = delegate { Dispatcher.BeginInvoke(new Action(Update)); };
@@ -128,12 +117,7 @@ namespace HaTaskbar
             reset = false;
         }
 
-        static EntityState State(Item i)
-        {
-            EntityState s;
-            App.Me.Client.States.TryGetValue(i.Entity, out s);
-            return s;
-        }
+        static EntityState State(Item i) { return App.Me.Client.Get(i.Entity); }
 
         static bool Usable(EntityState s)
         {
@@ -147,7 +131,7 @@ namespace HaTaskbar
             string domain = i.Entity.Split('.')[0];
             bool attr = !string.IsNullOrEmpty(i.Attribute);  // Attribute (z. B. Helligkeit) werden angezeigt, nicht geschaltet
             FrameworkElement ctl, middle = null;
-            bool cam = domain == "camera" || domain == "image", big = false;
+            bool cam = Format.IsCamera(i), big = false;
             LightColor color = null;
             if (domain == "climate") ctl = Climate(i, out middle);
             else if (cam) ctl = OpenCamera(i);
@@ -360,13 +344,13 @@ namespace HaTaskbar
             return p;
         }
 
-        static string Temp(double v) { return v.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")).Replace('-', '−') + "°"; }
+        static string Temp(double v) { return v.ToString("0.0", Format.De).Replace('-', '−') + "°"; }
 
         FrameworkElement Run(Item i, string domain)
         {
             var b = new Button { Content = "Ausführen", Padding = new Thickness(10, 3, 10, 3) };
             AutomationProperties.SetName(b, (i.Name ?? i.Entity) + " ausführen");
-            b.Click += delegate { Call(domain, domain.EndsWith("button", StringComparison.Ordinal) ? "press" : "turn_on", i.Entity, null); };
+            b.Click += delegate { Call(domain, HaClient.Trigger(domain), i.Entity, null); };
             updaters.Add(delegate { b.IsEnabled = Usable(State(i)); });
             return b;
         }
@@ -389,15 +373,10 @@ namespace HaTaskbar
 
         // ---------- Verlauf ----------
 
-        static string ChartColor(Item i)
-        {
-            return new[] { i.ChartColor, i.Color, App.Me.Cfg.ChartColor }.FirstOrDefault(ColorChoice.Valid) ?? "Accent";
-        }
-
         FrameworkElement Chart(Item i)
         {
             var line = new Polyline { StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round };
-            ColorChoice.Apply(line, Shape.StrokeProperty, ChartColor(i));
+            ColorChoice.Apply(line, Shape.StrokeProperty, Format.ChartColor(i));
             var box = new Canvas { Width = ChartW, Height = ChartH, Background = Brushes.Transparent };
             box.Children.Add(line);
             bool big = App.Me.Cfg.BigChart != "off";
@@ -480,7 +459,7 @@ namespace HaTaskbar
             if (preview != null) preview.Close();
             if (chart)
             {
-                var big = new ChartWindow(hoverItem, curve, ChartColor(hoverItem), width, place);
+                var big = new ChartWindow(hoverItem, curve, Format.ChartColor(hoverItem), width, place);
                 big.PointAt(cursor);
                 preview = big;
             }

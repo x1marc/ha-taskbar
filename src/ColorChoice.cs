@@ -68,6 +68,9 @@ namespace HaTaskbar
             return !string.IsNullOrEmpty(s) && (Format.Colors.Any(x => x[0] == s) || TryHex(s, out c));
         }
 
+        // Die erste brauchbare Farbe
+        public static string First(string fallback, params string[] wishes) { return wishes.FirstOrDefault(Valid) ?? fallback; }
+
         static bool TryHex(string s, out Color c)
         {
             c = Colors.White;
@@ -109,9 +112,9 @@ namespace HaTaskbar
             var p = new StackPanel { Width = 290 };
             p.Children.Add(swatches);
 
-            hue = Line(p, "Farbe", 360, LightColor.Rainbow());
+            hue = LightColor.Line(p, "Farbe", "Farbe", 0, 360, LightColor.Rainbow());
             satEnd = new GradientStop(Colors.Red, 1);
-            sat = Line(p, "Sättigung", 100, new LinearGradientBrush(new GradientStopCollection { new GradientStop(Colors.White, 0), satEnd }, 0));
+            sat = LightColor.Line(p, "Sättigung", "Sättigung", 0, 100, LightColor.Fade(satEnd));
             double h = 200, s = 70;
             var now = dot.Fill as SolidColorBrush;
             if (now != null) ToHs(now.Color, ref h, ref s);
@@ -138,20 +141,6 @@ namespace HaTaskbar
             box.SetResourceReference(Border.BackgroundProperty, "Card");
             box.SetResourceReference(Border.BorderBrushProperty, "Line");
             popup.Child = box;
-        }
-
-        static Slider Line(StackPanel p, string text, double max, Brush track)
-        {
-            var sl = new Slider { Maximum = max, SmallChange = 2, LargeChange = 10, IsMoveToPointEnabled = true, Background = track, VerticalAlignment = VerticalAlignment.Center };
-            sl.SetResourceReference(StyleProperty, "Gradient");
-            AutomationProperties.SetName(sl, text);
-            TextBlock t = App.Text(text, 13, "Dim");
-            t.Width = 76;
-            var d = new DockPanel { Height = 30 };
-            d.Children.Add(t);
-            d.Children.Add(sl);
-            p.Children.Add(d);
-            return sl;
         }
 
         static void ToHs(Color c, ref double h, ref double s)
