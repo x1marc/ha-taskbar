@@ -1,6 +1,29 @@
 # HA Taskleiste
 
-Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste. Eine einzelne EXE, nichts zu installieren.
+Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste und schaltet Lichter, Heizung und Szenen. Eine einzelne EXE, nichts zu installieren.
+
+> **English:** Shows live Home Assistant values in the Windows 11 taskbar. Click it for a panel with switches, dimmers, light colours, heating, history charts and live cameras. It can also report PC sensors to Home Assistant and receive its notifications. Single portable EXE, no installer. The interface and this guide are in German only.
+
+![Anzeige in der Taskleiste](bilder/leiste.png)
+
+| Aufklappfenster | Kamera und Alarm |
+|---|---|
+| ![Aufklappfenster mit Kurven, Heizung und Lichtfarbe](bilder/aufklappfenster.png) | ![Kamerabild](bilder/kamera.png)<br><br>![Alarm bei hohem CO₂-Wert](bilder/alarm.png) |
+
+![Große Verlaufskurve](bilder/kurve.png)
+
+![Einstellungen](bilder/einstellungen.png)
+
+Alle Werte und das Kamerabild auf diesen Bildern sind erfunden.
+
+## Herunterladen
+
+Du brauchst Windows 11 (64 Bit) und ein Home Assistant, das der PC erreicht.
+
+1. `HATaskleiste.exe` von der [neuesten Version](../../releases/latest) laden.
+2. Die Datei in einen eigenen Ordner legen, zum Beispiel in deinem Benutzerordner. Die App speichert ihre Einstellungen daneben, unter `C:\Programme` darf sie das nicht.
+
+Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („Der Computer wurde durch Windows geschützt“). Wer der Datei nicht vertrauen möchte, [baut sie selbst](#selbst-bauen); dafür ist nichts zu installieren.
 
 ## Einrichten
 
@@ -35,7 +58,7 @@ Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste. Eine einzelne 
 
 ## Nachrichten und Befehle aus Home Assistant
 
-Voraussetzung: Unter **PC** ist die Meldung an Home Assistant eingeschaltet. Dann gibt es dort die Aktion `notify.mobile_app_<pcname>`, hier `notify.mobile_app_laptop`. Ist der PC aus oder im Energiesparmodus, meldet die Aktion einen Fehler und die Nachricht geht verloren. In Automationen hilft dagegen `continue_on_error: true`.
+Voraussetzung: Unter **PC** ist die Meldung an Home Assistant eingeschaltet. Dann gibt es dort die Aktion `notify.mobile_app_<pcname>`, bei einem PC namens „Laptop“ also `notify.mobile_app_laptop`. Ist der PC aus oder im Energiesparmodus, meldet die Aktion einen Fehler und die Nachricht geht verloren. In Automationen hilft dagegen `continue_on_error: true`.
 
 ```yaml
 action: notify.mobile_app_laptop
@@ -108,10 +131,16 @@ data:
 - Kurven kommen aus der Langzeitstatistik, ohne Statistik aus dem Verlauf. Die PC-Meldung nutzt die Schnittstelle der Handy-App (`mobile_app`). Nachrichten kommen über die bestehende WebSocket-Verbindung, nicht über einen Dienst im Internet.
 - `config.json` liegt neben der EXE. Die Anmeldung darin ist mit deinem Windows-Konto verschlüsselt (DPAPI) und auf anderen PCs unbrauchbar. Widerrufen: HA-Profil → Sicherheit.
 
-Neu bauen (vorher die App beenden):
+## Selbst bauen
+
+Das Skript nutzt den C#-Compiler, der in Windows enthalten ist. Eine laufende App vorher beenden.
 
 ```powershell
-.\build.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 Testen ohne echtes Home Assistant: `py test\mock_ha.py`, dann in den Einstellungen die Adresse `http://127.0.0.1:8199` und das Token `test-token` verwenden.
+
+---
+
+Privates Projekt, nicht mit Home Assistant oder der Open Home Foundation verbunden. Fehler und Wünsche gern unter [Issues](../../issues).
