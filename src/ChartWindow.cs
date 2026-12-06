@@ -42,14 +42,14 @@ namespace HaTaskbar
             now.Children.Add(when);
             var what = new StackPanel();
             what.Children.Add(name);
-            what.Children.Add(App.Text("Letzte " + History.Label(curve.Hours), 12, "Dim"));
+            what.Children.Add(App.Text(History.Label(curve.Hours), 12, "Dim"));
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
             DockPanel.SetDock(now, Dock.Right);
             head.Children.Add(now);
             head.Children.Add(what);
 
             EntityState s = State();
-            TextBlock foot = App.Text("Tiefster Wert " + Text(s, curve.Min) + " (" + Clock(curve.MinX) + "), höchster " + Text(s, curve.Max) + " (" + Clock(curve.MaxX) + ")", 12, "Dim");
+            TextBlock foot = App.Text(L.T("Tiefster Wert {0} ({1}), höchster {2} ({3})", Text(s, curve.Min), Clock(curve.MinX), Text(s, curve.Max), Clock(curve.MaxX)), 12, "Dim");
             foot.TextWrapping = TextWrapping.Wrap;
             foot.Margin = new Thickness(0, 8, 0, 0);
 
@@ -72,7 +72,7 @@ namespace HaTaskbar
         string Clock(double x)
         {
             DateTime t = Time(x);
-            return t.ToString(t.Date == DateTime.Today ? "HH:mm" : "ddd HH:mm", Format.De);
+            return t.ToString(t.Date == DateTime.Today ? "HH:mm" : "ddd HH:mm", L.Culture);
         }
 
         // x: Stelle im Zeitraum (0..1), null = jetzt
@@ -95,7 +95,7 @@ namespace HaTaskbar
                 if (c.Steps && at.Value < c.Fine[0].X) p = c.Fine[0];
             }
             value.Text = at == null ? Format.Value(item, s) : Text(s, p.Y);
-            when.Text = at == null ? "Jetzt" : Clock(p.X);
+            when.Text = at == null ? L.T("Jetzt") : Clock(p.X);
             cross.Visibility = at == null ? Visibility.Collapsed : Visibility.Visible;
             cross.X1 = cross.X2 = X(p.X);
             Canvas.SetLeft(dot, X(p.X) - 6);
@@ -167,7 +167,7 @@ namespace HaTaskbar
                 if (x < 0 || x > 1) continue;
                 double px = Math.Round(X(x));
                 Rule(px, 6 + height, px, 10 + height);
-                TextBlock l = Small(curve.Hours > 24 && t.Hour == 0 ? t.ToString("ddd d.", Format.De) : t.ToString("HH:mm", Format.De));
+                TextBlock l = Small(curve.Hours > 24 && t.Hour == 0 ? t.ToString(L.English ? "ddd d" : "ddd d.", L.Culture) : t.ToString("HH:mm", L.Culture));
                 double w = l.DesiredSize.Width, at = px - w / 2;
                 if (at < free || at + w > total) continue;
                 Put(l, at, 12 + height);

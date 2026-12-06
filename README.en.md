@@ -1,0 +1,144 @@
+# HA Taskleiste
+
+[Deutsch](README.md) | **English**
+
+Shows live Home Assistant values in the Windows 11 taskbar and controls lights, heating, blinds, music and more. A single EXE, nothing to install. Interface in English and German. ("Taskleiste" is German for taskbar.)
+
+![Display in the taskbar](bilder/en/bar.png)
+
+| Panel | Camera and alarm |
+|---|---|
+| ![Panel with charts, heating, light color, blinds, radio and lock](bilder/en/panel.png) | ![Camera image](bilder/en/camera.png)<br><br>![Alarm for a high CO₂ value](bilder/en/alarm.png) |
+
+![Large history chart](bilder/en/chart.png)
+
+![Settings](bilder/en/settings.png)
+
+All values and the camera image in these pictures are made up.
+
+## Download
+
+You need Windows 11 (64-bit) and a Home Assistant that the PC can reach.
+
+1. Download `HATaskleiste.exe` from the [latest release](../../releases/latest).
+2. Put it in a folder of its own, for example inside your user folder. The app stores its settings next to the EXE, which it is not allowed to do under `C:\Program Files`.
+
+The EXE is not signed, so Windows may warn you on first start ("Windows protected your PC"). If you would rather not trust the file, [build it yourself](#build-it-yourself). That needs no installation either.
+
+## Set up
+
+1. Start `HATaskleiste.exe`. The settings open the first time.
+2. Click **Sign in with the browser** and sign in on your Home Assistant page. Or paste a long-lived access token (HA profile → Security).
+3. Right-click the display → **Start with Windows**.
+
+The app starts in German if Windows is in German, otherwise in English. You can change it under **Behavior → Language**.
+
+## Use
+
+| Action | Effect |
+|---|---|
+| Left-click | Panel with all values and controls |
+| Right-click | Settings, left/right side, autostart, quit |
+| Ctrl+Alt+H | Opens and closes the panel (can be changed under **Hotkeys**) |
+| Start the EXE again | Opens the settings |
+
+What you can control in the panel. Only buttons the device supports are shown:
+
+| Device | Controls |
+|---|---|
+| Lights | Switch, brightness, color, saturation and white tone |
+| Switches, helpers, fans | Switch |
+| Scenes, scripts, buttons | Button |
+| Heating | − and + for the target temperature |
+| Blinds, garage doors, awnings | Open, stop, close, position slider |
+| Music and TV | On/off, pause, next track, volume, current title |
+| Locks | Lock with one click. Unlocking asks first and needs a second click. The app has no field for a code. If your lock needs one, store it in Home Assistant as the default code. |
+| Vacuums | Start, pause, return to dock |
+| Select lists | Drop-down list |
+| Number fields | Slider, or an input box for large ranges (press Enter to apply) |
+| Cameras | Hover for the image, click to keep it open |
+
+- **Cameras**: Choose between live video and a fixed interval under **Panel → Refresh camera image**. Live video has no sound, takes a few seconds to start and runs about 3 to 4 seconds behind. You can move an open image and resize it by its edge. Under **Values → More → Pop up on** you can pick a trigger (doorbell, motion) that shows the image by itself.
+- **Large chart**: Hover over a reading to see its history with times and the lowest and highest value. Move along the small chart to read value and time at any point. Size, delay, time range and colors are under **Panel**.
+- **Warning and alarm**: Under **Values → More** every value has two optional levels. Example for CO₂: **Warn from** 1000, **Alarm from** 1500. An alarm has its own color and sound, also appears in full screen and stays until you click it. Notices appear at most every 10 minutes per value and level.
+- **More options per value** under **Values → More**: icon, color, attribute instead of state, decimals, unit, show only on warning or alarm, hide in the panel, rotate several values in one place.
+- **Backup**: Saves all settings in one file, without credentials, and restores them.
+- **New versions**: The app asks GitHub shortly after startup and then once a day, and tells you once about each new version. A click opens the download page. It never downloads or replaces anything by itself. No data from your Home Assistant is sent. Switch it off under **Behavior → Report new versions**.
+- If not everything fits into the free part of the taskbar, the values at the end of the list are dropped first.
+- Faded values mean there is no connection and you see the last known state.
+- The display hides in full screen (can be switched off) and appears on the main screen only.
+
+## Report the PC to Home Assistant
+
+Off by default, under **PC**. The PC then appears as a device with Active, Locked, Battery and Charging. You can add load, free disk space, network, microphone and camera in use, screen and full screen, volume, last restart, restart required, and the active program (name only, off by default).
+
+## Messages and commands from Home Assistant
+
+Once the PC is reported, Home Assistant has the action `notify.mobile_app_<pcname>`, for a PC called "Laptop" that is `notify.mobile_app_laptop`. If the PC is off or asleep, the action fails and the message is lost. `continue_on_error: true` keeps your automation running.
+
+```yaml
+action: notify.mobile_app_laptop
+continue_on_error: true
+data:
+  title: Front door
+  message: The door has been open for 10 minutes
+  data:
+    tag: front_door
+    url: /lovelace/0
+    actions:
+      - action: HALL_LIGHT_ON
+        title: Light on
+```
+
+Clicking the button fires an event in Home Assistant, just like the phone app:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+    event_data:
+      action: HALL_LIGHT_ON
+```
+
+| Field under `data: data:` | Effect |
+|---|---|
+| `tag` | A new message with the same tag replaces the old one. `message: clear_notification` with the tag removes it. |
+| `timeout` | Seconds on screen. Without it, the setting under **Behavior** applies (initially 15, with buttons 60). `0` stays until clicked. |
+| `actions` | Up to three buttons with `action` and `title`. `action: URI` with `uri` opens a web page. |
+| `url` | Page to open on click: a path in Home Assistant or an http(s) address |
+| `importance: high` | Show in full screen too. Other messages wait until full screen ends. |
+| `sound: none` | No sound |
+
+Commands go into the `message` field and have to be switched on under **PC → Allow commands** (off by default):
+
+| `message` | Effect |
+|---|---|
+| `command_lock` | Lock the PC |
+| `command_sleep` | Sleep. If someone is using the PC, they have 10 seconds to cancel. |
+| `command_screen_off` | Screen off until the next input |
+| `command_volume` | Volume, with `level: 0` to `100` |
+| `command_mute` | Mute, with `mute: false` to unmute |
+| `command_media` | Media key, with `media_command: play_pause`, `next`, `previous` or `stop` |
+
+## How it works
+
+- Windows 11 does not allow taskbar extensions. The display is a transparent window of its own, placed over a free part of the taskbar.
+- Values arrive over WebSocket, and only for the entities you selected.
+- `config.json` sits next to the EXE. The sign-in inside is encrypted with your Windows account (DPAPI) and useless on other PCs. To revoke it: HA profile → Security.
+- The code and its comments are in German. The English texts are in `src/English.cs`.
+
+## Build it yourself
+
+The script uses the C# compiler included in Windows. Quit the app first if it is running.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+To test without a real Home Assistant, run `py test\mock_ha.py`, then enter the address `http://127.0.0.1:8199` and the token `test-token` in the settings.
+
+---
+
+A private project, not affiliated with Home Assistant or the Open Home Foundation. Bugs and wishes are welcome under [Issues](../../issues), in English or German.
+
+License: [MIT](LICENSE)

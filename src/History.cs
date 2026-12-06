@@ -38,7 +38,7 @@ namespace HaTaskbar
             return Format.Number(i, App.Me.Client.Get(i.Entity)) != null;
         }
 
-        public static string Label(int hours) { return hours >= 72 ? hours / 24 + " Tage" : hours + " Stunden"; }
+        public static string Label(int hours) { return hours >= 72 ? L.T("Letzte {0} Tage", hours / 24) : L.T("Letzte {0} Stunden", hours); }
 
         public static void Clear() { cache.Clear(); }
 

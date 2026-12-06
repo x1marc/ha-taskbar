@@ -31,7 +31,7 @@ namespace HaTaskbar
 
         class Def
         {
-            public string Group, Name, Icon, Class, Unit;
+            public string Group, Name, Icon, Class, Unit, Drive;
             public bool Binary, Measure, Diagnostic;
         }
 
@@ -59,7 +59,7 @@ namespace HaTaskbar
             Def d;
             if (Defs.TryGetValue(id, out d)) return d;
             if (id.StartsWith("frei_", StringComparison.Ordinal) && id.Length == 6)
-                return new Def { Group = "disk", Name = "Frei " + char.ToUpperInvariant(id[5]), Icon = "mdi:harddisk", Class = "data_size", Unit = "GiB", Measure = true };
+                return new Def { Group = "disk", Name = "Frei {0}", Drive = id.Substring(5).ToUpperInvariant(), Icon = "mdi:harddisk", Class = "data_size", Unit = "GiB", Measure = true };
             return null;
         }
 
@@ -72,7 +72,7 @@ namespace HaTaskbar
         public static Dict Describe(string id, object value, bool? disabled)
         {
             Def f = Find(id);
-            var d = new Dict { { "unique_id", id }, { "state", value }, { "type", TypeOf(id) }, { "name", f.Name } };
+            var d = new Dict { { "unique_id", id }, { "state", value }, { "type", TypeOf(id) }, { "name", f.Drive == null ? L.T(f.Name) : L.T(f.Name, f.Drive) } };
             if (f.Icon != null) d["icon"] = f.Icon;
             if (f.Class != null) d["device_class"] = f.Class;
             if (f.Unit != null) d["unit_of_measurement"] = f.Unit;

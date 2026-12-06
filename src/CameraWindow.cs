@@ -16,7 +16,7 @@ namespace HaTaskbar
         const double Edge = 12;  // so breit ist der Rand, an dem man die Groesse zieht
         public readonly Item Item;
         readonly Image image = new Image { Stretch = Stretch.Uniform };
-        readonly TextBlock note = App.Text("Lade Bild …", 13, "Dim");
+        readonly TextBlock note = App.Text(L.T("Lade Bild …"), 13, "Dim");
         readonly DockPanel caption = new DockPanel();
         readonly Border frame = App.Frame(null);
         readonly Action<CameraWindow> place;
@@ -84,13 +84,13 @@ namespace HaTaskbar
 
         public void MakeAdjustable()
         {
-            var close = new Button { Content = "✕", Width = 30, Focusable = false, ToolTip = "Schließen", Margin = new Thickness(0, 2, 0, 2) };
+            var close = new Button { Content = "✕", Width = 30, Focusable = false, ToolTip = L.T("Schließen"), Margin = new Thickness(0, 2, 0, 2) };
             close.SetResourceReference(StyleProperty, "Quiet");
-            AutomationProperties.SetName(close, "Kamerabild schließen");
+            AutomationProperties.SetName(close, L.T("Kamerabild schließen"));
             close.Click += delegate { Close(); };
             DockPanel.SetDock(close, Dock.Right);
             caption.Children.Insert(0, close);
-            TextBlock hint = App.Text("Ziehen verschiebt, am Rand ziehen ändert die Größe", 12, "Dim");
+            TextBlock hint = App.Text(L.T("Ziehen verschiebt, am Rand ziehen ändert die Größe"), 12, "Dim");
             hint.Visibility = Visibility.Hidden;
             caption.Children.Add(hint);
             MouseEnter += delegate { hint.Visibility = Visibility.Visible; };
@@ -182,7 +182,7 @@ namespace HaTaskbar
                 if (live && video == null && DateTime.UtcNow >= retry) StartVideo();
                 if (video != null) video.Width = Pixels();
                 bool playing = video != null && video.Playing;
-                state.Text = !live ? "" : playing ? "Live" : broken ? "Live nicht verfügbar, einzelne Bilder" : "Live startet …";
+                state.Text = !live ? "" : playing ? "Live" : broken ? L.T("Live nicht verfügbar, einzelne Bilder") : L.T("Live startet …");
                 if (playing)
                 {
                     broken = false;
@@ -205,7 +205,7 @@ namespace HaTaskbar
                     // Einzelne Aussetzer ueberbrueckt das letzte Bild
                     if (!(video != null && video.Playing) && (image.Source == null || ++failed >= 3))
                     {
-                        note.Text = live && !broken ? "Live startet …" : "Kein Bild verfügbar";
+                        note.Text = live && !broken ? L.T("Live startet …") : L.T("Kein Bild verfügbar");
                         note.Visibility = Visibility.Visible;
                         image.Source = null;
                     }

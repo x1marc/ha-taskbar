@@ -147,8 +147,8 @@ namespace HaTaskbar
                     await Post(url, hook, PcSensors.Update(diff));
                     foreach (var kv in diff) last[kv.Key] = kv.Value;
                 }
-                Say("Verbunden als Gerät „" + Environment.MachineName + "“" +
-                    (channelError == null ? "" : ". Nachrichten kommen nicht an: " + channelError));
+                Say(L.T("Verbunden als Gerät „{0}“", Environment.MachineName) +
+                    (channelError == null ? "" : L.T(". Nachrichten kommen nicht an: ") + channelError));
             }
             catch (HttpStatusException e)
             {
@@ -160,9 +160,9 @@ namespace HaTaskbar
                     cfg.PcPush = false;
                     cfg.Save();
                     Reset();
-                    Say("Das Gerät wurde in Home Assistant gelöscht. Zum Neuanlegen wieder einschalten.");
+                    Say(L.T("Das Gerät wurde in Home Assistant gelöscht. Zum Neuanlegen wieder einschalten."));
                 }
-                else Fail(e.Code == HttpStatusCode.NotFound ? "In Home Assistant fehlt die Integration „Mobile App“." : e.Message);
+                else Fail(e.Code == HttpStatusCode.NotFound ? L.T("In Home Assistant fehlt die Integration „Mobile App“.") : e.Message);
             }
             catch (Exception e) { Fail(e.GetBaseException().Message); }
             finally { busy = false; }
@@ -179,7 +179,7 @@ namespace HaTaskbar
         {
             retry = DateTime.UtcNow.AddSeconds(30);
             nextSlow = DateTime.MinValue;
-            Say("Nicht gemeldet: " + why);
+            Say(L.T("Nicht gemeldet: ") + why);
         }
 
         // ---------- Nachrichten und Befehle aus Home Assistant ----------
@@ -250,7 +250,7 @@ namespace HaTaskbar
         Task Fire(string type, Dict data)
         {
             string hook = Config.Unprotect(cfg.PcHook);
-            if (hook == null) throw new InvalidOperationException("Der PC ist nicht angemeldet.");
+            if (hook == null) throw new InvalidOperationException(L.T("Der PC ist nicht angemeldet."));
             return Post(cfg.Url, hook, new Dict { { "type", "fire_event" },
                 { "data", new Dict { { "event_type", type }, { "event_data", data } } } });
         }

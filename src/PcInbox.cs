@@ -36,11 +36,11 @@ namespace HaTaskbar
                 else if (word == "clear_notification") Stack.Remove(Tag(data));
                 else Show(Str(m, "title", 200), text, data);
             }
-            catch (Exception e) { Hint("„" + Cut(word, 60) + "“ nicht ausgeführt: " + e.GetBaseException().Message); }
+            catch (Exception e) { Hint(L.T("„{0}“ nicht ausgeführt: {1}", Cut(word, 60), e.GetBaseException().Message)); }
         }
 
         static Messages Stack { get { return App.Me.Notifier.Stack; } }
-        static void Hint(string s) { App.Me.Notifier.Show("Von Home Assistant", s); }
+        static void Hint(string s) { App.Me.Notifier.Show(L.T("Von Home Assistant"), s); }
 
         static string Tag(Dict data)
         {
@@ -89,7 +89,7 @@ namespace HaTaskbar
             string err = null;
             try { await fire("mobile_app_notification_action", d); }
             catch (Exception e) { err = e.GetBaseException().Message; }
-            if (err != null) Hint("Antwort nicht gesendet: " + err);
+            if (err != null) Hint(L.T("Antwort nicht gesendet: ") + err);
         }
 
         // Nur Webseiten: Adresse mit http(s) oder Pfad in Home Assistant. Nie Programme oder Dateien.
@@ -107,7 +107,7 @@ namespace HaTaskbar
         {
             if (!cfg.PcCommands)
             {
-                Hint("Befehl „" + Cut(name, 60) + "“ abgelehnt. Erlauben kannst du Befehle in den Einstellungen unter PC.");
+                Hint(L.T("Befehl „{0}“ abgelehnt. Erlauben kannst du Befehle in den Einstellungen unter PC.", Cut(name, 60)));
                 return;
             }
             switch (name)
@@ -122,12 +122,12 @@ namespace HaTaskbar
                     break;
                 case "command_volume":
                     double? level = Num(data, "level");
-                    if (level == null || level < 0 || level > 100) throw new ArgumentException("Unter data fehlt level mit 0 bis 100.");
+                    if (level == null || level < 0 || level > 100) throw new ArgumentException(L.T("Unter data fehlt level mit 0 bis 100."));
                     Sound((float)(level.Value / 100), null);
                     break;
                 case "command_mute":
                     bool? mute = Bool(data, "mute");
-                    if (mute == null && data.ContainsKey("mute")) throw new ArgumentException("mute muss true oder false sein.");
+                    if (mute == null && data.ContainsKey("mute")) throw new ArgumentException(L.T("mute muss true oder false sein."));
                     Sound(null, mute ?? true);
                     break;
                 case "command_media":
@@ -138,12 +138,12 @@ namespace HaTaskbar
                         case "previous": key = 0xB1; break;
                         case "stop": key = 0xB2; break;
                         case "play_pause": key = 0xB3; break;
-                        default: throw new ArgumentException("Unter data fehlt media_command mit play_pause, next, previous oder stop.");
+                        default: throw new ArgumentException(L.T("Unter data fehlt media_command mit play_pause, next, previous oder stop."));
                     }
                     keybd_event(key, 0, 1, IntPtr.Zero);
                     keybd_event(key, 0, 3, IntPtr.Zero);
                     break;
-                default: throw new ArgumentException("Diesen Befehl gibt es nicht.");
+                default: throw new ArgumentException(L.T("Diesen Befehl gibt es nicht."));
             }
         }
 
@@ -152,7 +152,7 @@ namespace HaTaskbar
             string err = null;
             try { await Task.Run(() => PcSensors.SetSound(level, mute)); }
             catch (Exception e) { err = e.GetBaseException().Message; }
-            if (err != null) Hint("Lautstärke nicht geändert: " + err);
+            if (err != null) Hint(L.T("Lautstärke nicht geändert: ") + err);
         }
 
         // Sitzt jemand davor, bleiben zehn Sekunden zum Abbrechen
@@ -161,10 +161,10 @@ namespace HaTaskbar
             if (App.Me.Pc.Locked || Native.IdleSeconds() >= 60) { Suspend(); return; }
             var c = new Card
             {
-                Tag = Own + "sleep", Text = "Der PC geht in {0} Sekunden in den Energiesparmodus.",
+                Tag = Own + "sleep", Text = L.T("Der PC geht in {0} Sekunden in den Energiesparmodus."),
                 Seconds = 10, Color = Format.LevelColor(null, 1), Always = true, Expired = Suspend
             };
-            c.Buttons.Add(new KeyValuePair<string, Action>("Abbrechen", delegate { }));
+            c.Buttons.Add(new KeyValuePair<string, Action>(L.T("Abbrechen"), delegate { }));
             Stack.Add(c);
         }
 
@@ -173,7 +173,7 @@ namespace HaTaskbar
             int err = 0;
             // Kehrt erst nach dem Aufwachen zurueck
             bool ok = await Task.Run(() => { bool r = SetSuspendState(false, false, false); err = Marshal.GetLastWin32Error(); return r; });
-            if (!ok) Hint("Energiesparen nicht möglich: " + new System.ComponentModel.Win32Exception(err).Message);
+            if (!ok) Hint(L.T("Energiesparen nicht möglich: ") + new System.ComponentModel.Win32Exception(err).Message);
         }
 
         // ---------- Angaben lesen ----------

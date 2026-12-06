@@ -14,7 +14,7 @@ namespace HaTaskbar
     using Dict = Dictionary<string, object>;
 
     // Aufklappfenster ueber der Taskleiste. Jede Zeile: Name | Mitte (Verlauf oder Regler) | Wert oder Bedienelement
-    public class Flyout : Window
+    public partial class Flyout : Window
     {
         const double ChartW = 100, ChartH = 24;
         readonly List<Action> updaters = new List<Action>();
@@ -44,10 +44,10 @@ namespace HaTaskbar
             var list = new StackPanel { Margin = new Thickness(8, 8, 8, 8) };
             foreach (Item i in cfg.Items.Where(it => !it.HidePanel)) list.Children.Add(Row(i));
 
-            var open = new Button { Content = "Home Assistant öffnen" };
+            var open = new Button { Content = L.T("Home Assistant öffnen") };
             open.SetResourceReference(StyleProperty, "Quiet");
             open.Click += delegate { App.Me.OpenHa(); Finish(); };
-            var set = new Button { Content = "Einstellungen" };
+            var set = new Button { Content = L.T("Einstellungen") };
             set.SetResourceReference(StyleProperty, "Quiet");
             set.Click += delegate { Finish(); App.Me.OpenSettings(); };
             var foot = new DockPanel { Margin = new Thickness(8, 6, 8, 6), LastChildFill = false };
@@ -90,7 +90,7 @@ namespace HaTaskbar
             var big = preview as ChartWindow;
             if (big != null) big.Refresh();
             var c = App.Me.Client;
-            ShowStatus(c.Status == Link.Online ? "" : c.Status == Link.Connecting ? "Verbinde …" : "Nicht verbunden. " + c.Error);
+            ShowStatus(c.Status == Link.Online ? "" : c.Status == Link.Connecting ? L.T("Verbinde …") : L.T("Nicht verbunden. ") + c.Error);
         }
 
         void ShowStatus(string s)
@@ -103,7 +103,7 @@ namespace HaTaskbar
         {
             string err = null;
             try { await App.Me.Client.CallService(domain, service, entity, data); }
-            catch (Exception e) { err = "Nicht ausgeführt: " + e.Message; }
+            catch (Exception e) { err = L.T("Nicht ausgeführt: ") + e.Message; }
             if (err == null || closing) return;  // den neuen Zustand meldet Home Assistant selbst
             ForceUpdate();
             ShowStatus(err);
@@ -133,6 +133,7 @@ namespace HaTaskbar
             FrameworkElement ctl, middle = null;
             bool cam = Format.IsCamera(i), big = false;
             LightColor color = null;
+            TextBlock sub = null;  // zweite Zeile unter dem Namen
             if (domain == "climate") ctl = Climate(i, out middle);
             else if (cam) ctl = OpenCamera(i);
             else if (!attr && (domain == "light" || domain == "switch" || domain == "input_boolean" || domain == "fan"))
@@ -147,6 +148,18 @@ namespace HaTaskbar
                     both.Children.Add(Dimmer(i));
                     middle = both;
                 }
+            }
+            else if (!attr && domain == "cover") ctl = Cover(i, out middle);
+            else if (!attr && domain == "media_player") ctl = Media(i, out middle, out sub);
+            else if (!attr && domain == "lock") ctl = Lock(i, out middle);
+            else if (!attr && domain == "vacuum") ctl = Vacuum(i, out middle);
+            else if (!attr && (domain == "select" || domain == "input_select")) ctl = Select(i, domain);
+            else if (!attr && (domain == "number" || domain == "input_number"))
+            {
+                ctl = Number(i, domain, out middle);
+                // Statt der kleinen Kurve steht hier der Regler, die grosse gibt es weiterhin
+                big = History.Wanted(i) && App.Me.Cfg.BigChart != "off";
+                if (big && !charts.ContainsKey(i.Entity)) charts[i.Entity] = new List<Action<History.Curve>>();
             }
             else if (!attr && (domain == "scene" || domain == "script" || domain == "button" || domain == "input_button")) ctl = Run(i, domain);
             else
@@ -172,7 +185,15 @@ namespace HaTaskbar
             TextBlock n = App.Text(i.Name ?? i.Entity, 14, "Fg");
             n.Margin = new Thickness(0, 0, 12, 0);
             if (!cam && !big) n.ToolTip = i.Name;
-            row.Children.Add(n);
+            if (sub == null) row.Children.Add(n);
+            else
+            {
+                var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                sub.Margin = n.Margin;
+                lines.Children.Add(n);
+                lines.Children.Add(sub);
+                row.Children.Add(lines);
+            }
 
             var box = new Border { Child = row, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent };
             if (cam || big)
@@ -226,7 +247,7 @@ namespace HaTaskbar
             {
                 EntityState s = State(i);
                 sw.IsEnabled = Usable(s);
-                sw.ToolTip = s == null || s.State == "unavailable" ? "Nicht verfügbar" : null;
+                sw.ToolTip = s == null || s.State == "unavailable" ? L.T("Nicht verfügbar") : null;
                 // Meldungen anderer Entitaeten sollen einen gerade geklickten Schalter nicht zurueckspringen lassen
                 if (!reset && s != null && s == shown) return;
                 shown = s;
@@ -237,65 +258,21 @@ namespace HaTaskbar
             return sw;
         }
 
-        FrameworkElement Dimmer(Item i)
-        {
-            var sl = new Slider { Width = ChartW, Minimum = 0, Maximum = 100, LargeChange = 10, SmallChange = 1, IsMoveToPointEnabled = true };
-            AutomationProperties.SetName(sl, "Helligkeit " + (i.Name ?? i.Entity));
-            bool updating = false, pending = false;
-            DateTime hold = DateTime.MinValue;
-            var send = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            Action flush = delegate
-            {
-                send.Stop();
-                if (!pending) return;
-                pending = false;
-                int pct = (int)Math.Round(sl.Value);
-                if (pct == 0) Call("light", "turn_off", i.Entity, null);
-                else Call("light", "turn_on", i.Entity, new Dict { { "brightness_pct", pct } });
-            };
-            send.Tick += delegate { flush(); };
-            // Waehrend des Ziehens und kurz danach (Lampe blendet noch) keine Rueckmeldungen uebernehmen
-            var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2000) };
-            settle.Tick += delegate { settle.Stop(); if (!closing) Update(); };
-            sl.ValueChanged += delegate
-            {
-                sl.ToolTip = Math.Round(sl.Value) + " %";
-                if (updating) return;
-                hold = DateTime.UtcNow.AddMilliseconds(1800);
-                pending = true;
-                send.Stop(); send.Start();
-                settle.Stop(); settle.Start();
-            };
-            Closing += delegate { flush(); settle.Stop(); };  // die letzte Wahl geht nicht verloren
-            updaters.Add(delegate
-            {
-                EntityState s = State(i);
-                sl.Visibility = Format.Dimmable(s) ? Visibility.Visible : Visibility.Collapsed;
-                sl.IsEnabled = Usable(s);
-                if (!reset && (pending || DateTime.UtcNow < hold)) return;
-                double? b = s == null ? null : s.N("brightness");
-                updating = true;
-                sl.Value = s == null || s.State != "on" || b == null ? 0 : Math.Max(1, Math.Round(b.Value / 2.55));
-                updating = false;
-            });
-            return sl;
-        }
-
         FrameworkElement Climate(Item i, out FrameworkElement middle)
         {
             string name = i.Name ?? i.Entity;
             TextBlock now = App.Text("", 13, "Dim");
-            now.ToolTip = "Gemessene Temperatur";
+            now.ToolTip = L.T("Gemessene Temperatur");
             middle = now;
             TextBlock target = App.Text("", 14, "Fg");
             target.FontWeight = FontWeights.SemiBold;
             target.TextAlignment = TextAlignment.Center;
             target.MinWidth = 50;
-            target.ToolTip = "Solltemperatur";
+            target.ToolTip = L.T("Solltemperatur");
             var minus = new Button { Content = "−", Width = 30, Padding = new Thickness(0, 3, 0, 3) };
             var plus = new Button { Content = "+", Width = 30, Padding = new Thickness(0, 3, 0, 3) };
-            AutomationProperties.SetName(minus, name + " kälter");
-            AutomationProperties.SetName(plus, name + " wärmer");
+            AutomationProperties.SetName(minus, L.T("{0} kälter", name));
+            AutomationProperties.SetName(plus, L.T("{0} wärmer", name));
             double? wanted = null;  // geklickt, aber von Home Assistant noch nicht bestaetigt
             var send = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
             var settle = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
@@ -334,7 +311,7 @@ namespace HaTaskbar
                 bool usable = Usable(s) && t != null && s.State != "off";
                 minus.IsEnabled = plus.IsEnabled = usable;
                 now.Text = cur == null ? "" : Temp(cur.Value);
-                target.Text = s != null && s.State == "off" ? "Aus" : (wanted ?? t) == null ? "–" : Temp((wanted ?? t).Value);
+                target.Text = s != null && s.State == "off" ? L.T("Aus") : (wanted ?? t) == null ? "–" : Temp((wanted ?? t).Value);
                 target.Opacity = wanted == null ? 1 : 0.6;
             });
             var p = new StackPanel { Orientation = Orientation.Horizontal };
@@ -344,12 +321,12 @@ namespace HaTaskbar
             return p;
         }
 
-        static string Temp(double v) { return v.ToString("0.0", Format.De).Replace('-', '−') + "°"; }
+        static string Temp(double v) { return v.ToString("0.0", L.Culture).Replace('-', '−') + "°"; }
 
         FrameworkElement Run(Item i, string domain)
         {
-            var b = new Button { Content = "Ausführen", Padding = new Thickness(10, 3, 10, 3) };
-            AutomationProperties.SetName(b, (i.Name ?? i.Entity) + " ausführen");
+            var b = new Button { Content = L.T("Ausführen"), Padding = new Thickness(10, 3, 10, 3) };
+            AutomationProperties.SetName(b, L.T("{0} ausführen", i.Name ?? i.Entity));
             b.Click += delegate { Call(domain, HaClient.Trigger(domain), i.Entity, null); };
             updaters.Add(delegate { b.IsEnabled = Usable(State(i)); });
             return b;
@@ -391,8 +368,7 @@ namespace HaTaskbar
             {
                 line.Points = new PointCollection(curve.Points.Select(p => new Point(p.X * ChartW, 2 + (1 - p.Y) * (ChartH - 4))));
                 EntityState s = State(i);
-                if (s != null && !big) box.ToolTip = "Letzte " + History.Label(App.Me.Cfg.ChartHours) + ": " +
-                    Format.Value(i, s.With(curve.Min)) + " bis " + Format.Value(i, s.With(curve.Max));
+                if (s != null && !big) box.ToolTip = L.T("{0}: {1} bis {2}", History.Label(App.Me.Cfg.ChartHours), Format.Value(i, s.With(curve.Min)), Format.Value(i, s.With(curve.Max)));
             });
             return box;
         }
@@ -425,9 +401,9 @@ namespace HaTaskbar
 
         FrameworkElement OpenCamera(Item i)
         {
-            var b = new Button { Content = App.Text("Bild öffnen", 13, "Dim"), Margin = new Thickness(0, 0, -8, 0), Padding = new Thickness(8, 3, 8, 3) };
+            var b = new Button { Content = App.Text(L.T("Bild öffnen"), 13, "Dim"), Margin = new Thickness(0, 0, -8, 0), Padding = new Thickness(8, 3, 8, 3) };
             b.SetResourceReference(StyleProperty, "Quiet");
-            AutomationProperties.SetName(b, "Bild öffnen " + (i.Name ?? i.Entity));
+            AutomationProperties.SetName(b, L.T("Bild öffnen ") + (i.Name ?? i.Entity));
             b.Click += delegate { Pin(i); };
             return b;
         }

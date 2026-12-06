@@ -45,6 +45,23 @@ S["camera.kaputt"] = {"s": "idle", "a": {"friendly_name": "Kaputte Kamera", "ent
 # meldet Video, kann es aber nicht starten
 S["camera.ohne_video"] = {"s": "idle", "a": {"friendly_name": "Kamera ohne Video", "supported_features": 2, "entity_picture": "/api/camera_proxy/camera.ohne_video?token=abc"}}
 S["binary_sensor.bewegung"] = {"s": "off", "a": {"friendly_name": "Bewegung", "device_class": "motion"}}
+
+
+def dev(s, name, features=0, **a): return {"s": s, "a": dict(a, friendly_name=name, supported_features=features)}
+
+
+S["cover.rollladen"] = dev("open", "Rollladen", 15, current_position=60)
+S["cover.tor"] = dev("closed", "Tor", 11)
+S["media_player.radio"] = dev("playing", "Radio", 1 + 4 + 32 + 128 + 256 + 16384, volume_level=0.35, media_title="Testlied", media_artist="Testband")
+S["media_player.tv"] = dev("off", "Fernseher", 4 + 128 + 256)
+S["lock.haustuer"] = dev("locked", "Haustür")
+S["vacuum.robbi"] = dev("docked", "Robbi", 4 + 8 + 16 + 8192)
+S["input_select.modus"] = dev("Tag", "Modus", options=["Tag", "Nacht", "Urlaub"])
+S["input_number.grenze"] = dev("21.5", "Grenze", min=10, max=30, step=0.5, unit_of_measurement="°C")
+S["number.leistung"] = dev("2500", "Leistung", min=0, max=10000, step=1, unit_of_measurement="W")
+# Aktion -> neuer Zustand
+TO = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed", "stop_cover": "open", "lock": "locked", "unlock": "unlocked",
+      "media_play": "playing", "media_pause": "paused", "media_next_track": "playing", "start": "cleaning", "pause": "paused", "return_to_base": "returning"}
 CLIENTS = set()
 
 
@@ -169,8 +186,16 @@ class H(BaseHTTPRequestHandler):
                     S[i]["a"]["temperature"] = d["temperature"]
                 elif m["service"] == "toggle":
                     S[i]["s"] = "off" if S[i]["s"] == "on" else "on"
+                elif m["service"] == "set_cover_position":
+                    S[i]["a"]["current_position"] = d["position"]
+                    S[i]["s"] = "open" if d["position"] else "closed"
+                elif m["service"] == "volume_set":
+                    S[i]["a"]["volume_level"] = d["volume_level"]
+                elif m["service"] in ("select_option", "set_value"):
+                    S[i]["s"] = str(d.get("option", d.get("value")))
                 else:
-                    S[i]["s"] = {"turn_on": "on", "turn_off": "off"}[m["service"]]
+                    S[i]["s"] = TO[m["service"]]
+                    if "current_position" in S[i]["a"]: S[i]["a"]["current_position"] = {"open_cover": 100, "close_cover": 0}.get(m["service"], 60)
                 if "brightness_pct" in d: S[i]["a"]["brightness"] = round(d["brightness_pct"] * 2.55)
                 if "hs_color" in d:
                     h, s = d["hs_color"]

@@ -66,7 +66,7 @@ namespace HaTaskbar
             get
             {
                 long last = Interlocked.Read(ref lastFrame);
-                if (error == null && (last == 0 ? DateTime.UtcNow - started > StartLimit : DateTime.UtcNow.Ticks - last > StallLimit.Ticks)) error = "Keine Bilder";
+                if (error == null && (last == 0 ? DateTime.UtcNow - started > StartLimit : DateTime.UtcNow.Ticks - last > StallLimit.Ticks)) error = L.T("Keine Bilder");
                 return error;
             }
         }

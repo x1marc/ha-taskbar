@@ -1,14 +1,14 @@
 # HA Taskleiste
 
-Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste und schaltet Lichter, Heizung und Szenen. Eine einzelne EXE, nichts zu installieren.
+**Deutsch** | [English](README.en.md)
 
-> **English:** Shows live Home Assistant values in the Windows 11 taskbar. Click it for a panel with switches, dimmers, light colours, heating, history charts and live cameras. It can also report PC sensors to Home Assistant and receive its notifications. Single portable EXE, no installer. The interface and this guide are in German only.
+Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste und steuert Lichter, Heizung, Rollläden, Musik und mehr. Eine einzelne EXE, nichts zu installieren. Oberfläche auf Deutsch und Englisch.
 
 ![Anzeige in der Taskleiste](bilder/leiste.png)
 
 | Aufklappfenster | Kamera und Alarm |
 |---|---|
-| ![Aufklappfenster mit Kurven, Heizung und Lichtfarbe](bilder/aufklappfenster.png) | ![Kamerabild](bilder/kamera.png)<br><br>![Alarm bei hohem CO₂-Wert](bilder/alarm.png) |
+| ![Aufklappfenster mit Kurven, Heizung, Lichtfarbe, Rollladen, Radio und Schloss](bilder/aufklappfenster.png) | ![Kamerabild](bilder/kamera.png)<br><br>![Alarm bei hohem CO₂-Wert](bilder/alarm.png) |
 
 ![Große Verlaufskurve](bilder/kurve.png)
 
@@ -41,6 +41,16 @@ Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („De
 | EXE nochmals starten | Öffnet die Einstellungen |
 
 - Lichter, Steckdosen, Helfer-Schalter und Ventilatoren bekommen im Aufklappfenster einen Schalter, Szenen, Skripte und Taster einen Knopf. Dimmbare Lichter haben zusätzlich einen Regler, farbige auch einen Farbpunkt (Klick öffnet Schnellfarben, Farbe, Sättigung und Weißton), Heizungen − und + für die Solltemperatur. Messwerte zeigen eine Verlaufskurve.
+- **Weitere Geräte** im Aufklappfenster. Es erscheinen nur Knöpfe, die das Gerät auch kann:
+
+  | Gerät | Bedienung |
+  |---|---|
+  | Rollläden, Tore, Markisen | Öffnen, anhalten, schließen, Regler für die Position |
+  | Musik und Fernseher | Ein/Aus, Pause, nächster Titel, Lautstärke, laufender Titel |
+  | Schlösser | Abschließen mit einem Klick. Aufschließen fragt nach und braucht einen zweiten Klick. Ein Code lässt sich in der App nicht eingeben. Braucht dein Schloss einen, hinterlege ihn in Home Assistant als Standardcode. |
+  | Saugroboter | Starten, Pause, zur Ladestation |
+  | Auswahllisten | Liste zum Auswählen |
+  | Zahlenfelder | Regler, bei großen Bereichen ein Eingabefeld (mit Enter übernehmen) |
 - **Kameras**: Im Aufklappfenster mit der Maus über die Zeile fahren zeigt das Bild, ein Klick hält es offen, bis du es mit ✕ schließt. Unter **Aufklappfenster → Kamerabild erneuern** wählst du zwischen Live und einem festen Abstand. Live zeigt echtes Video ohne Ton. Der Start dauert je nach Kamera einige Sekunden, bis dahin stehen einzelne Bilder da; das Video liegt rund 3 bis 4 Sekunden zurück. Kameras ohne Video zeigen Einzelbilder, so schnell sie kommen. Ein offenes Bild lässt sich verschieben und am Rand größer oder kleiner ziehen; Größe und Platz werden gemerkt. Regler, Vorschau und Zurücksetzen stehen unter **Aufklappfenster**. Unter **Werte → Mehr → Einblenden bei** lässt sich ein Auslöser wählen (Klingel, Bewegung), der das Bild von selbst zeigt. Solange die Maus darauf steht, bleibt es stehen.
 - **Große Kurve**: Im Aufklappfenster mit der Maus über einen Messwert fahren zeigt den Verlauf groß, mit Uhrzeiten sowie tiefstem und höchstem Wert. Steht die Maus auf der kleinen Kurve, zeigt die große Wert und Uhrzeit genau dieser Stelle. Größe oder Aus unter **Aufklappfenster → Große Kurve**, die Wartezeit unter **Große Kurve öffnen nach**, der Zeitraum unter **Verlaufskurven**. Werte mit ausgeschalteter Kurve haben auch keine große.
 - **Kurvenfarbe**: für alle unter **Aufklappfenster → Farbe der Kurven**, einzeln unter **Werte → Mehr → Kurvenfarbe**.
@@ -53,6 +63,8 @@ Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („De
 - Jeder Wert hat unter **Werte → Mehr** eigene Optionen: Symbol, Farbe, Attribut statt Zustand, Nachkommastellen, Einheit, Warnung und Alarm (ab, bis oder bei Text), Hinweise dazu, nur bei Warnung oder Alarm in der Leiste, im Aufklappfenster weglassen.
 - **Taskleiste**: Position, Schriftgröße, Abstand, Namen, Trennlinien, Hintergrund. **Verhalten**: Autostart, Klick-Aktion, Startseite in Home Assistant, Vollbild.
 - Hinweise erscheinen beim Wechsel in Warnung oder Alarm, je Stufe höchstens alle 10 Minuten pro Wert. Sie hängen nicht von den Windows-Benachrichtigungen ab. Wie lange sie stehen bleiben, steht unter **Verhalten** in **Benachrichtigungen anzeigen für** und **Alarm anzeigen für**.
+- **Sprache**: Deutsch oder Englisch unter **Verhalten → Sprache**. Beim ersten Start gilt die Sprache von Windows. Die Namen deiner Werte bleiben, wie sie sind.
+- **Neue Versionen**: Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach und zeigt jede neue Version einmal an. Ein Klick öffnet die Download-Seite, von selbst lädt oder ersetzt sie nichts. Daten aus deinem Home Assistant gehen dabei nicht mit. Abschaltbar unter **Verhalten → Neue Versionen melden**.
 - Blasse Werte heißen: keine Verbindung, letzter bekannter Stand.
 - Bei Vollbild (Spiel, Video) blendet sich die Anzeige aus (abschaltbar). Sie erscheint nur auf dem Hauptbildschirm.
 
@@ -130,6 +142,8 @@ data:
 - Live-Video kommt als HLS von Home Assistant (`camera/stream`) und wird vom Video-Player in Windows entschlüsselt. Die App bietet ihm die Teilstücke von je einer Sekunde als eigene Abschnitte an, sonst hielte er bis zu 18 Sekunden Abstand. Das Video läuft nur, solange ein Bild offen ist.
 - Kurven kommen aus der Langzeitstatistik, ohne Statistik aus dem Verlauf. Die PC-Meldung nutzt die Schnittstelle der Handy-App (`mobile_app`). Nachrichten kommen über die bestehende WebSocket-Verbindung, nicht über einen Dienst im Internet.
 - `config.json` liegt neben der EXE. Die Anmeldung darin ist mit deinem Windows-Konto verschlüsselt (DPAPI) und auf anderen PCs unbrauchbar. Widerrufen: HA-Profil → Sicherheit.
+
+- Die deutschen Texte stehen im Code, die englischen in `src/English.cs`. Fehlt dort einer, erscheint er auf Deutsch.
 
 ## Selbst bauen
 

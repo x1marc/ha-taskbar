@@ -60,15 +60,15 @@ namespace HaTaskbar
         {
             if (k.Vk == 0) return "";
             string s = "";
-            if ((k.Mods & 2) != 0) s += "Strg+";
+            if ((k.Mods & 2) != 0) s += L.T("Strg+");
             if ((k.Mods & 1) != 0) s += "Alt+";
-            if ((k.Mods & 4) != 0) s += "Umschalt+";
+            if ((k.Mods & 4) != 0) s += L.T("Umschalt+");
             if ((k.Mods & 8) != 0) s += "Win+";
             Key key = KeyInterop.KeyFromVirtualKey(k.Vk);
             if (key >= Key.D0 && key <= Key.D9) return s + (char)('0' + (key - Key.D0));
             if (key >= Key.NumPad0 && key <= Key.NumPad9) return s + "Num " + (key - Key.NumPad0);
             string c = Typed(k.Vk, false);
-            return s + (c.Length == 1 && !char.IsControl(c[0]) && c != " " ? c.ToUpper() : key == Key.Space ? "Leertaste" : key.ToString());
+            return s + (c.Length == 1 && !char.IsControl(c[0]) && c != " " ? c.ToUpper() : key == Key.Space ? L.T("Leertaste") : key.ToString());
         }
 
         // null = brauchbar, sonst der Grund dagegen
@@ -76,10 +76,10 @@ namespace HaTaskbar
         {
             Key key = KeyInterop.KeyFromVirtualKey(vk);
             bool function = key >= Key.F1 && key <= Key.F24;
-            if ((mods & 11) == 0 && !function) return "Bitte mit Strg, Alt oder Windows-Taste kombinieren";
+            if ((mods & 11) == 0 && !function) return L.T("Bitte mit Strg, Alt oder Windows-Taste kombinieren");
             // Strg+Alt ist dasselbe wie AltGr: Strg+Alt+Q wuerde das @ unbenutzbar machen
             string c = Typed(vk, true);
-            if ((mods & 3) == 3 && c != "" && !char.IsControl(c[0])) return "Damit ließe sich „" + c + "“ (AltGr) nicht mehr tippen";
+            if ((mods & 3) == 3 && c != "" && !char.IsControl(c[0])) return L.T("Damit ließe sich „{0}“ (AltGr) nicht mehr tippen", c);
             return null;
         }
 

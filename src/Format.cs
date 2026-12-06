@@ -7,22 +7,25 @@ namespace HaTaskbar
 {
     public static class Format
     {
-        public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
-        static readonly Dictionary<string, string> Words = new Dictionary<string, string> {
-            {"on","An"},{"off","Aus"},{"open","Offen"},{"closed","Zu"},{"opening","Öffnet"},{"closing","Schließt"},
-            {"locked","Verriegelt"},{"unlocked","Offen"},{"home","Zuhause"},{"not_home","Unterwegs"},
-            {"heat","Heizen"},{"cool","Kühlen"},{"auto","Auto"},{"idle","Bereit"},{"playing","Läuft"},{"paused","Pause"},
-            {"docked","Ladestation"},{"cleaning","Reinigt"},{"returning","Fährt zurück"},
-            {"sunny","Sonnig"},{"clear-night","Klar"},{"cloudy","Bewölkt"},{"partlycloudy","Teils bewölkt"},{"rainy","Regen"},
-            {"pouring","Starkregen"},{"snowy","Schnee"},{"snowy-rainy","Schneeregen"},{"fog","Nebel"},{"windy","Windig"},
-            {"windy-variant","Windig"},{"hail","Hagel"},{"lightning","Gewitter"},{"lightning-rainy","Gewitter"},{"exceptional","Unwetter"} };
+        // Zustaende: deutsch, englisch. Nicht ueber L.T, weil dasselbe deutsche Wort Verschiedenes heissen kann.
+        static readonly Dictionary<string, string[]> Words = new Dictionary<string, string[]> {
+            {"on",Both("An","On")},{"off",Both("Aus","Off")},{"open",Both("Offen","Open")},{"closed",Both("Zu","Closed")},{"opening",Both("Öffnet","Opening")},
+            {"closing",Both("Schließt","Closing")},{"locked",Both("Verriegelt","Locked")},{"unlocked",Both("Offen","Unlocked")},{"locking",Both("Verriegelt …","Locking")},{"unlocking",Both("Entriegelt …","Unlocking")},
+            {"jammed",Both("Klemmt","Jammed")},{"home",Both("Zuhause","Home")},{"not_home",Both("Unterwegs","Away")},{"heat",Both("Heizen","Heating")},{"cool",Both("Kühlen","Cooling")},
+            {"auto",Both("Auto","Auto")},{"idle",Both("Bereit","Idle")},{"playing",Both("Läuft","Playing")},{"paused",Both("Pause","Paused")},{"buffering",Both("Lädt","Buffering")},
+            {"standby",Both("Standby","Standby")},{"docked",Both("Ladestation","Docked")},{"cleaning",Both("Reinigt","Cleaning")},{"returning",Both("Fährt zurück","Returning")},{"error",Both("Fehler","Error")},
+            {"sunny",Both("Sonnig","Sunny")},{"clear-night",Both("Klar","Clear")},{"cloudy",Both("Bewölkt","Cloudy")},{"partlycloudy",Both("Teils bewölkt","Partly cloudy")},{"rainy",Both("Regen","Rain")},
+            {"pouring",Both("Starkregen","Heavy rain")},{"snowy",Both("Schnee","Snow")},{"snowy-rainy",Both("Schneeregen","Sleet")},{"fog",Both("Nebel","Fog")},{"windy",Both("Windig","Windy")},
+            {"windy-variant",Both("Windig","Windy")},{"hail",Both("Hagel","Hail")},{"lightning",Both("Gewitter","Thunderstorm")},{"lightning-rainy",Both("Gewitter","Thunderstorm")},{"exceptional",Both("Unwetter","Severe weather")} };
+
+        static string[] Both(string de, string en) { return new[] { de, en }; }
 
         // Zeichen aus der Windows-Schrift "Segoe Fluent Icons"
         public static readonly string[][] Icons = {
             new[]{"","Keins",""}, new[]{"temp","Thermometer","\uE9CA"}, new[]{"drop","Tropfen","\uEB42"}, new[]{"sun","Sonne","\uE706"},
             new[]{"cloud","Wolke","\uE753"}, new[]{"leaf","Blatt","\uE8BE"}, new[]{"bolt","Blitz","\uE945"}, new[]{"battery","Batterie","\uE83F"},
             new[]{"bulb","Lampe","\uEA80"}, new[]{"home","Haus","\uE80F"}, new[]{"lock","Schloss","\uE72E"}, new[]{"people","Personen","\uE716"},
-            new[]{"car","Auto","\uE804"}, new[]{"tv","Fernseher","\uE7F4"}, new[]{"music","Musik","\uEC4F"}, new[]{"clock","Uhr","\uE823"},
+            new[]{"car","Fahrzeug","\uE804"}, new[]{"tv","Fernseher","\uE7F4"}, new[]{"music","Musik","\uEC4F"}, new[]{"clock","Uhr","\uE823"},
             new[]{"bell","Glocke","\uEA8F"}, new[]{"power","Ein/Aus","\uE7E8"}, new[]{"camera","Kamera","\uE722"} };
 
         public static readonly string[][] Colors = {
@@ -33,6 +36,16 @@ namespace HaTaskbar
             object v;
             if (s == null || !s.Attr.TryGetValue(key, out v) || v is string || !(v is System.Collections.IEnumerable)) return new object[0];
             return ((System.Collections.IEnumerable)v).Cast<object>().ToArray();
+        }
+
+        public static string[] Options(EntityState s) { return ListOf(s, "options").Select(x => Convert.ToString(x, CultureInfo.InvariantCulture)).ToArray(); }
+
+        // Eingetippte Zahl, mit Komma oder Punkt
+        public static double? Parse(string text)
+        {
+            double v;
+            return double.TryParse(text.Trim().Replace(',', '.').Replace('−', '-'), NumberStyles.Float, CultureInfo.InvariantCulture, out v)
+                && !double.IsNaN(v) && !double.IsInfinity(v) ? v : (double?)null;
         }
 
         public static double[] Numbers(EntityState s, string key)
@@ -101,9 +114,13 @@ namespace HaTaskbar
         {
             string raw = Raw(i, s);
             if (raw == null) return "–";
-            if (string.IsNullOrEmpty(i.Attribute) && IsCamera(i)) return "Bild";
+            if (string.IsNullOrEmpty(i.Attribute) && IsCamera(i)) return L.T("Bild");
             double? n = Number(i, s);
-            if (n == null) return Word(i, s, raw);
+            if (n == null)
+            {
+                string[] w = Word(i, s, raw);
+                return w == null ? Moment(i, s, raw) ?? raw : w[L.English ? 1 : 0];
+            }
 
             double v = n.Value;
             string unit = AutoUnit(i, s);
@@ -115,9 +132,9 @@ namespace HaTaskbar
             else if (unit == "°C" || unit == "°F") f = "0.0";
             else f = Math.Abs(v) >= 100 ? "0" : "0.##";
             if (i.Decimals != null) f = "F" + Math.Max(0, Math.Min(3, i.Decimals.Value));
-            string txt = v.ToString(f, De);
+            string txt = v.ToString(f, L.Culture);
             if (txt.StartsWith("-", StringComparison.Ordinal))  // "-0" vermeiden, echtes Minuszeichen
-                txt = txt.Trim('-', '0', ',') == "" ? txt.Substring(1) : "−" + txt.Substring(1);
+                txt = txt.Trim('-', '0', ',', '.') == "" ? txt.Substring(1) : "−" + txt.Substring(1);
             if (i.HideUnit) return txt;
             if (custom) return txt + "\u00A0" + i.Unit;
             if (unit == "°C" || unit == "°F") return txt + "°";
@@ -132,30 +149,31 @@ namespace HaTaskbar
             if (kilo) { step /= 1000; unit = "kW"; }
             string f = "F" + Math.Max(0, Math.Min(6, (int)-Math.Floor(Math.Log10(step) + 1e-9)));
             string tail = i.HideUnit || unit == "" ? "" : unit == "°C" || unit == "°F" ? "°" : "\u00A0" + unit;
-            return v => (v / (kilo ? 1000 : 1)).ToString(f, De).Replace('-', '−') + tail;
+            return v => (v / (kilo ? 1000 : 1)).ToString(f, L.Culture).Replace('-', '−') + tail;
         }
 
-        static string Word(Item i, EntityState s, string raw)
+        // Deutsch und englisch, null = kein bekanntes Wort
+        static string[] Word(Item i, EntityState s, string raw)
         {
-            string w;
-            if (string.IsNullOrEmpty(i.Attribute))
+            string[] w;
+            if (string.IsNullOrEmpty(i.Attribute) && i.Entity.StartsWith("binary_sensor.", StringComparison.Ordinal))
             {
+                bool on = raw == "on";
                 string dc = s.A("device_class");
-                if (i.Entity.StartsWith("binary_sensor.", StringComparison.Ordinal))
-                {
-                    bool on = raw == "on";
-                    if (dc == "door" || dc == "window" || dc == "opening" || dc == "garage_door") return on ? "Offen" : "Zu";
-                    if (dc == "motion" || dc == "occupancy" || dc == "presence") return on ? "Erkannt" : "Frei";
-                    if (dc == "moisture") return on ? "Nass" : "Trocken";
-                }
-                DateTimeOffset t;
-                if (dc == "timestamp" && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out t))
-                {
-                    DateTime l = t.LocalDateTime;
-                    return l.Date == DateTime.Today ? l.ToString("HH:mm", De) : l.ToString("dd.MM. HH:mm", De);
-                }
+                if (dc == "door" || dc == "window" || dc == "opening" || dc == "garage_door") return on ? Both("Offen", "Open") : Both("Zu", "Closed");
+                if (dc == "motion" || dc == "occupancy" || dc == "presence") return on ? Both("Erkannt", "Detected") : Both("Frei", "Clear");
+                if (dc == "moisture") return on ? Both("Nass", "Wet") : Both("Trocken", "Dry");
             }
-            return Words.TryGetValue(raw, out w) ? w : raw;
+            return Words.TryGetValue(raw, out w) ? w : null;
+        }
+
+        static string Moment(Item i, EntityState s, string raw)
+        {
+            DateTimeOffset t;
+            if (!string.IsNullOrEmpty(i.Attribute) || s.A("device_class") != "timestamp" ||
+                !DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) return null;
+            DateTime l = t.LocalDateTime;
+            return l.ToString(l.Date == DateTime.Today ? "HH:mm" : L.English ? "d MMM HH:mm" : "dd.MM. HH:mm", L.Culture);
         }
 
         // 0 = in Ordnung, 1 = Warnung, 2 = Alarm, null = Wert gerade unbekannt
@@ -169,8 +187,10 @@ namespace HaTaskbar
         {
             double? n = Number(i, s);
             if (n != null && (n.Value >= above || n.Value <= below)) return true;
-            string w = (state ?? "").Trim();
-            return w != "" && (w.Equals(Raw(i, s), StringComparison.OrdinalIgnoreCase) || w.Equals(Value(i, s), StringComparison.OrdinalIgnoreCase));
+            string w = (state ?? "").Trim(), raw = Raw(i, s);
+            if (w == "") return false;
+            // Auch das Wort der anderen Sprache gilt: nach einem Wechsel warnt "Offen" weiterhin
+            return new[] { raw, Value(i, s) }.Concat(Word(i, s, raw) ?? new string[0]).Any(x => w.Equals(x, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

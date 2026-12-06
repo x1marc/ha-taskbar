@@ -47,9 +47,9 @@ namespace HaTaskbar
             this.call = call;
             fill.SetResourceReference(Shape.StrokeProperty, "Dim");
             Dot.Content = fill;
-            Dot.ToolTip = "Farbe";
+            Dot.ToolTip = L.T("Farbe");
             Dot.SetResourceReference(FrameworkElement.StyleProperty, "Quiet");
-            AutomationProperties.SetName(Dot, "Farbe wählen " + name);
+            AutomationProperties.SetName(Dot, L.T("Farbe wählen ") + name);
             Dot.Click += delegate { if (Panel.Visibility == Visibility.Visible) Hide(); else Show(); };
             send.Tick += delegate { Flush(); };
             settle.Tick += delegate { settle.Stop(); Update(false); };
@@ -150,25 +150,25 @@ namespace HaTaskbar
                 foreach (object[] w in new[] { new object[] { "Warmweiß", 2700.0 }, new object[] { "Neutralweiß", 4000.0 }, new object[] { "Kaltweiß", 6500.0 } })
                 {
                     double k = Math.Max(min, Math.Min(max, (double)w[1]));
-                    swatches.Children.Add(Swatch((string)w[0], White(((double)w[1] - 2000) / 4500), delegate
+                    swatches.Children.Add(Swatch(L.T((string)w[0]), White(((double)w[1] - 2000) / 4500), delegate
                     {
                         Set(delegate { kelvin.Value = k; });
                         ChooseKelvin(k);
                     }));
                 }
             }
-            else if (color) swatches.Children.Add(Swatch("Weiß", Colors.White, delegate { Set(delegate { sat.Value = 0; }); ChooseHs(); }));
+            else if (color) swatches.Children.Add(Swatch(L.T("Weiß"), Colors.White, delegate { Set(delegate { sat.Value = 0; }); ChooseHs(); }));
             if (color)
             {
                 foreach (object[] x in Hues)
                 {
                     double h = (double)x[1];
-                    swatches.Children.Add(Swatch((string)x[0], FromHs(h, 100), delegate { Set(delegate { hue.Value = h; sat.Value = 100; }); ChooseHs(); }));
+                    swatches.Children.Add(Swatch(L.T((string)x[0]), FromHs(h, 100), delegate { Set(delegate { hue.Value = h; sat.Value = 100; }); ChooseHs(); }));
                 }
-                hue = Line(p, "Farbe", "Farbe " + name, 0, 360, Rainbow());
+                hue = Line(p, L.T("Farbe"), L.T("Farbe ") + name, 0, 360, Rainbow());
                 hue.Value = 30;
                 satEnd = new GradientStop(Colors.Red, 1);
-                sat = Line(p, "Sättigung", "Sättigung " + name, 0, 100, Fade(satEnd));
+                sat = Line(p, L.T("Sättigung"), L.T("Sättigung ") + name, 0, 100, Fade(satEnd));
                 sat.Value = 100;
                 hue.ValueChanged += delegate
                 {
@@ -180,7 +180,7 @@ namespace HaTaskbar
             }
             if (white)
             {
-                kelvin = Line(p, "Weißton", "Weißton " + name, min, max, new LinearGradientBrush(new GradientStopCollection {
+                kelvin = Line(p, L.T("Weißton"), L.T("Weißton ") + name, min, max, new LinearGradientBrush(new GradientStopCollection {
                     new GradientStop(Warm, 0), new GradientStop(Neutral, 0.5), new GradientStop(Cold, 1) }, 0));
                 kelvin.SmallChange = 50;
                 kelvin.LargeChange = 500;

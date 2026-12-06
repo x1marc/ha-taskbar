@@ -30,7 +30,7 @@ namespace HaTaskbar
             SetResourceReference(BackgroundProperty, "Bg");
             SetResourceReference(ForegroundProperty, "Fg");
             SourceInitialized += delegate { App.DarkTitle(this); };
-            AutomationProperties.SetName(search, "Suche");
+            AutomationProperties.SetName(search, L.T("Suche"));
             var d = new DockPanel { Margin = new Thickness(16) };
             search.Margin = new Thickness(0, 0, 0, 8);
             DockPanel.SetDock(search, Dock.Top);
@@ -44,11 +44,11 @@ namespace HaTaskbar
 
         async void Load()
         {
-            Note("Lade …");
+            Note(L.T("Lade …"));
             string err = null;
             try { all = (await App.Me.Client.GetAll()).Where(k => domains.Contains(k.Key.Split('.')[0])).ToList(); }
             catch (Exception e) { err = e.Message; }
-            if (err != null) Note("Nicht möglich: " + err);
+            if (err != null) Note(L.T("Nicht möglich: ") + err);
             else Show(search.Text);
         }
 
@@ -65,7 +65,7 @@ namespace HaTaskbar
         {
             if (all == null) return;
             var hits = Search(all, q).OrderBy(k => k.Value.State == "unavailable").ThenBy(k => k.Value.A("friendly_name") ?? k.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
-            if (hits.Count == 0) { Note("Keine passende Entität gefunden."); return; }
+            if (hits.Count == 0) { Note(L.T("Keine passende Entität gefunden.")); return; }
             results.Children.Clear();
             foreach (var h in hits.Take(50))
             {

@@ -30,7 +30,7 @@ namespace HaTaskbar
 
         public ColorChoice(string value, string standard, Func<string> standardBrush, Action<string> set)
         {
-            this.standard = standard;
+            this.standard = L.T(standard);
             this.standardBrush = standardBrush;
             this.set = set;
             SetResourceReference(StyleProperty, typeof(Button));  // abgeleitete Klassen bekommen den Stil nicht von selbst
@@ -85,7 +85,7 @@ namespace HaTaskbar
         {
             value = Valid(v) ? v : "";
             string[] known = Format.Colors.Concat(More).FirstOrDefault(x => x[0] != "" && x[0] == value);
-            label.Text = value == "" ? standard : known != null ? known[1] : "Eigene Farbe";
+            label.Text = value == "" ? standard : known != null ? L.T(known[1]) : L.T("Eigene Farbe");
             Apply(dot, Shape.FillProperty, value == "" ? standardBrush() : value);
         }
 
@@ -103,18 +103,18 @@ namespace HaTaskbar
                 string key = x[0];
                 var e = new Ellipse { Width = 20, Height = 20 };
                 Apply(e, Shape.FillProperty, key);
-                var b = new Button { Content = e, Width = 28, Height = 28, Padding = new Thickness(0), ToolTip = x[1] };
+                var b = new Button { Content = e, Width = 28, Height = 28, Padding = new Thickness(0), ToolTip = L.T(x[1]) };
                 b.SetResourceReference(StyleProperty, "Quiet");
-                AutomationProperties.SetName(b, x[1]);
+                AutomationProperties.SetName(b, L.T(x[1]));
                 b.Click += delegate { Choose(key); popup.IsOpen = false; };
                 swatches.Children.Add(b);
             }
             var p = new StackPanel { Width = 290 };
             p.Children.Add(swatches);
 
-            hue = LightColor.Line(p, "Farbe", "Farbe", 0, 360, LightColor.Rainbow());
+            hue = LightColor.Line(p, L.T("Farbe"), L.T("Farbe"), 0, 360, LightColor.Rainbow());
             satEnd = new GradientStop(Colors.Red, 1);
-            sat = LightColor.Line(p, "Sättigung", "Sättigung", 0, 100, LightColor.Fade(satEnd));
+            sat = LightColor.Line(p, L.T("Sättigung"), L.T("Sättigung"), 0, 100, LightColor.Fade(satEnd));
             double h = 200, s = 70;
             var now = dot.Fill as SolidColorBrush;
             if (now != null) ToHs(now.Color, ref h, ref s);

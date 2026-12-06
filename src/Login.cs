@@ -65,7 +65,7 @@ namespace HaTaskbar
                 bool ok = code.Success && st.Success && st.Groups[1].Value == state;
                 byte[] body = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>HA Taskleiste</title>" +
                     "<body style='font:18px Segoe UI;text-align:center;margin-top:20vh'>" +
-                    (ok ? "Anmeldung angekommen. Du kannst diesen Tab schließen." : "Ungültige Anfrage."));
+                    (ok ? L.T("Anmeldung angekommen. Du kannst diesen Tab schließen.") : L.T("Ungültige Anfrage.")));
                 byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 " + (ok ? "200 OK" : "404 Not Found") +
                     "\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: " + body.Length + "\r\n\r\n");
                 await s.WriteAsync(head, 0, head.Length).ConfigureAwait(false);

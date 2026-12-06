@@ -151,8 +151,8 @@ namespace HaTaskbar
                 {
                     o.Sent[now] = DateTime.UtcNow;
                     string name = i.Name ?? i.Entity;
-                    if (now == 2) ShowAlarm(name, "Alarm: jetzt " + Format.Value(i, s), i);
-                    else Show(name, "Jetzt " + Format.Value(i, s), i);
+                    if (now == 2) ShowAlarm(name, L.T("Alarm: jetzt ") + Format.Value(i, s), i);
+                    else Show(name, L.T("Jetzt ") + Format.Value(i, s), i);
                 }
                 o.Level = now;
             }

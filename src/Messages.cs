@@ -149,9 +149,9 @@ namespace HaTaskbar
             head.FontWeight = FontWeights.SemiBold;
             TextBlock time = App.Text(DateTime.Now.ToString("HH:mm"), 12, "Dim");
             time.Margin = new Thickness(8, 0, 4, 0);
-            var close = new Button { Content = "✕", Width = 28, Height = 28, Padding = new Thickness(0), Focusable = false, ToolTip = "Schließen" };
+            var close = new Button { Content = "✕", Width = 28, Height = 28, Padding = new Thickness(0), Focusable = false, ToolTip = L.T("Schließen") };
             close.SetResourceReference(FrameworkElement.StyleProperty, "Quiet");
-            AutomationProperties.SetName(close, "Nachricht schließen");
+            AutomationProperties.SetName(close, L.T("Nachricht schließen"));
             close.Click += delegate { Remove(c); };
             var top = new DockPanel();
             DockPanel.SetDock(close, Dock.Right);

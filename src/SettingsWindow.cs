@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -36,11 +35,13 @@ namespace HaTaskbar
         readonly Config cfg = App.Me.Cfg;
         readonly StackPanel keys = new StackPanel();
         readonly TextBlock pcNote = App.Text("", 13, "Dim");
+        readonly TextBlock updateNote = App.Text("", 13, "Dim");
+        readonly Button updateButton = new Button();
         readonly TextBox url = new TextBox();
         readonly PasswordBox token = new PasswordBox();
         readonly TextBlock status = App.Text("", 13, "Dim");
-        readonly Button login = new Button { Content = "Im Browser anmelden" };
-        readonly Button logout = new Button { Content = "Abmelden" };
+        readonly Button login = new Button { Content = L.T("Im Browser anmelden") };
+        readonly Button logout = new Button { Content = L.T("Abmelden") };
         readonly StackPanel items = new StackPanel();
         readonly HashSet<Item> open = new HashSet<Item>();
         readonly TextBox search = new TextBox();
@@ -57,7 +58,7 @@ namespace HaTaskbar
 
         public SettingsWindow()
         {
-            Title = "HA Taskleiste – Einstellungen";
+            Title = L.T("HA Taskleiste – Einstellungen");
             Width = 800; Height = Math.Min(760, SystemParameters.WorkArea.Height); MinWidth = 720; MinHeight = 420;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontFamily = App.Ui; FontSize = 14;
@@ -66,14 +67,14 @@ namespace HaTaskbar
             SetResourceReference(ForegroundProperty, "Fg");
             SourceInitialized += delegate { App.DarkTitle(this); };
 
-            tabs.Items.Add(Tab("Werte", Values()));
-            tabs.Items.Add(Tab("Taskleiste", Look()));
-            tabs.Items.Add(Tab("Aufklappfenster", PanelTab()));
-            tabs.Items.Add(Tab("Tasten", KeyTab()));
+            tabs.Items.Add(Tab(L.T("Werte"), Values()));
+            tabs.Items.Add(Tab(L.T("Taskleiste"), Look()));
+            tabs.Items.Add(Tab(L.T("Aufklappfenster"), PanelTab()));
+            tabs.Items.Add(Tab(L.T("Tasten"), KeyTab()));
             tabs.Items.Add(Tab("PC", PcTab()));
-            tabs.Items.Add(Tab("Verhalten", Behaviour()));
-            tabs.Items.Add(Tab("Sicherung", Backup()));
-            tabs.Items.Add(Tab("Verbindung", Connection()));
+            tabs.Items.Add(Tab(L.T("Verhalten"), Behaviour()));
+            tabs.Items.Add(Tab(L.T("Sicherung"), Backup()));
+            tabs.Items.Add(Tab(L.T("Verbindung"), Connection()));
             tabs.SelectedIndex = App.Me.Client.Status == Link.NoLogin ? tabs.Items.Count - 1 : 0;
             Content = tabs;
 
@@ -83,11 +84,13 @@ namespace HaTaskbar
             Action changed = delegate { Dispatcher.BeginInvoke(new Action(ShowStatus)); };
             App.Me.Client.Changed += changed;
             App.Me.Pc.Changed += ShowPc;
+            App.Me.Updates.Changed += ShowUpdate;
             App.Me.Notifier.CameraChanged += SyncCamera;
             Closed += delegate
             {
                 App.Me.Client.Changed -= changed;
                 App.Me.Pc.Changed -= ShowPc;
+                App.Me.Updates.Changed -= ShowUpdate;
                 App.Me.Notifier.CameraChanged -= SyncCamera;
                 App.Me.Keys.Apply(cfg.Hotkeys);
                 find.Stop();
@@ -97,7 +100,18 @@ namespace HaTaskbar
             BuildItems();
             BuildKeys();
             ShowPc();
+            ShowUpdate();
             ShowStatus();
+        }
+
+        // Nach dem Wechsel der Sprache: gleicher Platz, gleicher Reiter
+        public void TakePlace(SettingsWindow old)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = old.RestoreBounds.Left; Top = old.RestoreBounds.Top;
+            Width = old.RestoreBounds.Width; Height = old.RestoreBounds.Height;
+            WindowState = old.WindowState;
+            tabs.SelectedIndex = old.tabs.SelectedIndex;
         }
 
         // ---------- Reiter ----------
@@ -115,11 +129,11 @@ namespace HaTaskbar
         StackPanel Values()
         {
             var p = new StackPanel();
-            p.Children.Add(Labeled("Hinzufügen", search));
-            search.ToolTip = "Name oder Entitäts-ID eingeben";
-            AutomationProperties.SetName(search, "Entität suchen und hinzufügen");
+            p.Children.Add(Labeled(L.T("Hinzufügen"), search));
+            search.ToolTip = L.T("Name oder Entitäts-ID eingeben");
+            AutomationProperties.SetName(search, L.T("Entität suchen und hinzufügen"));
             p.Children.Add(results);
-            p.Children.Add(Wrap("Der Schalter zeigt den Wert in der Taskleiste. Was oben steht, hat bei wenig Platz Vorrang. „Mehr“ öffnet Symbol, Farbe, Warnung und weitere Optionen."));
+            p.Children.Add(Wrap(L.T("Der Schalter zeigt den Wert in der Taskleiste. Was oben steht, hat bei wenig Platz Vorrang. „Mehr“ öffnet Symbol, Farbe, Warnung und weitere Optionen.")));
             p.Children.Add(items);
             return p;
         }
@@ -127,29 +141,29 @@ namespace HaTaskbar
         StackPanel Look()
         {
             var p = new StackPanel();
-            p.Children.Add(Setting("Position", "Freie Stelle der Taskleiste, die benutzt wird", Pick(Sides, cfg.Side, v => cfg.Side = v)));
-            p.Children.Add(Setting("Schriftgröße", null, Pick(Sizes, cfg.Size, v => cfg.Size = v)));
-            p.Children.Add(Setting("Abstand", "Platz zwischen den Werten", Pick(Spacings, cfg.Spacing, v => cfg.Spacing = v)));
-            p.Children.Add(Setting("Namen anzeigen", "Ausgeschaltet steht nur der Wert da, so passt mehr in die Leiste", Switch(!cfg.HideLabels, v => cfg.HideLabels = !v)));
-            p.Children.Add(Setting("Trennlinien", "Dünne Linie zwischen den Werten", Switch(cfg.Separators, v => cfg.Separators = v)));
-            p.Children.Add(Setting("Hintergrund", "Leicht abgesetzte Fläche hinter den Werten", Switch(cfg.Backdrop, v => cfg.Backdrop = v)));
-            p.Children.Add(Setting("Wechsel", "Takt für Werte mit „Im Wechsel zeigen“ (Werte → Mehr)", PickInt(Turns, cfg.RotateSeconds, v => cfg.RotateSeconds = v)));
+            p.Children.Add(Setting("Position", L.T("Freie Stelle der Taskleiste, die benutzt wird"), Pick(Sides, cfg.Side, v => cfg.Side = v)));
+            p.Children.Add(Setting(L.T("Schriftgröße"), null, Pick(Sizes, cfg.Size, v => cfg.Size = v)));
+            p.Children.Add(Setting(L.T("Abstand"), L.T("Platz zwischen den Werten"), Pick(Spacings, cfg.Spacing, v => cfg.Spacing = v)));
+            p.Children.Add(Setting(L.T("Namen anzeigen"), L.T("Ausgeschaltet steht nur der Wert da, so passt mehr in die Leiste"), Switch(!cfg.HideLabels, v => cfg.HideLabels = !v)));
+            p.Children.Add(Setting(L.T("Trennlinien"), L.T("Dünne Linie zwischen den Werten"), Switch(cfg.Separators, v => cfg.Separators = v)));
+            p.Children.Add(Setting(L.T("Hintergrund"), L.T("Leicht abgesetzte Fläche hinter den Werten"), Switch(cfg.Backdrop, v => cfg.Backdrop = v)));
+            p.Children.Add(Setting(L.T("Wechsel"), L.T("Takt für Werte mit „Im Wechsel zeigen“ (Werte → Mehr)"), PickInt(Turns, cfg.RotateSeconds, v => cfg.RotateSeconds = v)));
             return p;
         }
 
         StackPanel PanelTab()
         {
             var p = new StackPanel();
-            p.Children.Add(Setting("Breite", null, Pick(Widths, cfg.PanelWidth, v => cfg.PanelWidth = v)));
-            p.Children.Add(Setting("Verlaufskurven", "Zeitraum der Kurven neben Messwerten", PickInt(Spans, cfg.ChartHours, v => cfg.Chart = v)));
-            p.Children.Add(Setting("Große Kurve", "Erscheint beim Drüberfahren. Auf der kleinen Kurve zeigt die Maus Wert und Uhrzeit jeder Stelle.", Pick(BigCharts, cfg.BigChart, v => cfg.BigChart = v)));
-            p.Children.Add(Setting("Große Kurve öffnen nach", "So lange muss die Maus auf dem Messwert stehen", PickInt(Delays, cfg.ChartDelay.Value, v => cfg.ChartDelay = v)));
-            p.Children.Add(Setting("Farbe der Kurven", "Gilt für alle Werte ohne eigene Farbe. Einzeln einstellbar unter Werte → Mehr.", new ColorChoice(cfg.ChartColor, "Standard", () => "Accent", v => { cfg.ChartColor = v; Later(); })));
+            p.Children.Add(Setting(L.T("Breite"), null, Pick(Widths, cfg.PanelWidth, v => cfg.PanelWidth = v)));
+            p.Children.Add(Setting(L.T("Verlaufskurven"), L.T("Zeitraum der Kurven neben Messwerten"), PickInt(Spans, cfg.ChartHours, v => cfg.Chart = v)));
+            p.Children.Add(Setting(L.T("Große Kurve"), L.T("Erscheint beim Drüberfahren. Auf der kleinen Kurve zeigt die Maus Wert und Uhrzeit jeder Stelle."), Pick(BigCharts, cfg.BigChart, v => cfg.BigChart = v)));
+            p.Children.Add(Setting(L.T("Große Kurve öffnen nach"), L.T("So lange muss die Maus auf dem Messwert stehen"), PickInt(Delays, cfg.ChartDelay.Value, v => cfg.ChartDelay = v)));
+            p.Children.Add(Setting(L.T("Farbe der Kurven"), L.T("Gilt für alle Werte ohne eigene Farbe. Einzeln einstellbar unter Werte → Mehr."), new ColorChoice(cfg.ChartColor, L.T("Standard"), () => "Accent", v => { cfg.ChartColor = v; Later(); })));
 
             Slider size = cameraSize;
             size.Maximum = Math.Max(600, Math.Min(1600, SystemParameters.WorkArea.Width - 40));
             size.Value = cfg.CameraWidth;
-            AutomationProperties.SetName(size, "Größe des Kamerabilds");
+            AutomationProperties.SetName(size, L.T("Größe des Kamerabilds"));
             TextBlock px = App.Text(cfg.CameraWidth + " px", 13, "Dim");
             px.Width = 58;
             px.TextAlignment = TextAlignment.Right;
@@ -161,24 +175,24 @@ namespace HaTaskbar
                 App.Me.Notifier.UpdateCamera();
                 Later();
             };
-            var preview = new Button { Content = "Vorschau", Margin = new Thickness(12, 0, 0, 0) };
+            var preview = new Button { Content = L.T("Vorschau"), Margin = new Thickness(12, 0, 0, 0) };
             preview.Click += delegate
             {
                 Item cam = cfg.Items.FirstOrDefault(Format.IsCamera);
-                if (cam == null) App.Me.Notifier.Show("Keine Kamera", "Füge zuerst unter Werte eine Kamera hinzu.");
+                if (cam == null) App.Me.Notifier.Show(L.T("Keine Kamera"), L.T("Füge zuerst unter Werte eine Kamera hinzu."));
                 else App.Me.Notifier.TogglePinned(cam);
             };
             var s = new StackPanel { Orientation = Orientation.Horizontal };
             s.Children.Add(size);
             s.Children.Add(px);
             s.Children.Add(preview);
-            p.Children.Add(Setting("Größe des Kamerabilds", "Breite beim Drüberfahren und beim Einblenden", s));
-            var home = new Button { Content = "Zurücksetzen" };
+            p.Children.Add(Setting(L.T("Größe des Kamerabilds"), L.T("Breite beim Drüberfahren und beim Einblenden"), s));
+            var home = new Button { Content = L.T("Zurücksetzen") };
             home.Click += delegate { cfg.CameraX = cfg.CameraY = null; App.Me.Notifier.UpdateCamera(); Later(); };
-            p.Children.Add(Setting("Platz des Kamerabilds", "Öffne die Vorschau und zieh das Bild an die gewünschte Stelle. Am Rand ziehen ändert die Größe. Zurücksetzen stellt es wieder unten rechts hin.", home));
-            p.Children.Add(Setting("Kamerabild erneuern", "Live zeigt echtes Video ohne Ton. Bis es startet und bei Kameras ohne Video siehst du einzelne Bilder.",
+            p.Children.Add(Setting(L.T("Platz des Kamerabilds"), L.T("Öffne die Vorschau und zieh das Bild an die gewünschte Stelle. Am Rand ziehen ändert die Größe. Zurücksetzen stellt es wieder unten rechts hin."), home));
+            p.Children.Add(Setting(L.T("Kamerabild erneuern"), L.T("Live zeigt echtes Video ohne Ton. Bis es startet und bei Kameras ohne Video siehst du einzelne Bilder."),
                 PickInt(Refreshes, cfg.CameraLive ? 0 : cfg.CameraRefresh, v => { cfg.CameraLive = v == 0; if (v > 0) cfg.CameraRefresh = v; })));
-            p.Children.Add(Setting("Einblenden für", "Dauer, wenn Klingel oder Bewegung das Bild auslöst. Den Auslöser wählst du unter Werte → Mehr bei der Kamera.", PickInt(Durations, cfg.CameraSeconds, v => cfg.CameraSeconds = v)));
+            p.Children.Add(Setting(L.T("Einblenden für"), L.T("Dauer, wenn Klingel oder Bewegung das Bild auslöst. Den Auslöser wählst du unter Werte → Mehr bei der Kamera."), PickInt(Durations, cfg.CameraSeconds, v => cfg.CameraSeconds = v)));
             return p;
         }
 
@@ -195,12 +209,12 @@ namespace HaTaskbar
         StackPanel Backup()
         {
             var p = new StackPanel();
-            var save = new Button { Content = "Speichern …" };
+            var save = new Button { Content = L.T("Speichern …") };
             save.Click += delegate { SaveBackup(); };
-            p.Children.Add(Setting("Einstellungen sichern", "Alle Werte, Farben, Tasten und Ansichten in einer Datei. Zugangsdaten sind nicht enthalten.", save));
-            var load = new Button { Content = "Datei wählen …" };
+            p.Children.Add(Setting(L.T("Einstellungen sichern"), L.T("Alle Werte, Farben, Tasten und Ansichten in einer Datei. Zugangsdaten sind nicht enthalten."), save));
+            var load = new Button { Content = L.T("Datei wählen …") };
             load.Click += delegate { LoadBackup(); };
-            p.Children.Add(Setting("Einstellungen wiederherstellen", "Ersetzt die jetzigen Einstellungen. Die Anmeldung und die Meldung dieses PCs bleiben, wie sie sind.", load));
+            p.Children.Add(Setting(L.T("Einstellungen wiederherstellen"), L.T("Ersetzt die jetzigen Einstellungen. Die Anmeldung und die Meldung dieses PCs bleiben, wie sie sind."), load));
             backupNote.TextWrapping = TextWrapping.Wrap;
             backupNote.Margin = new Thickness(0, 12, 0, 0);
             p.Children.Add(backupNote);
@@ -217,7 +231,7 @@ namespace HaTaskbar
         {
             var d = new Microsoft.Win32.SaveFileDialog
             {
-                Title = "Einstellungen sichern", Filter = "Sicherung (*.json)|*.json", DefaultExt = ".json",
+                Title = L.T("Einstellungen sichern"), Filter = L.T("Sicherung (*.json)|*.json"), DefaultExt = ".json",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 FileName = "HA Taskleiste " + DateTime.Now.ToString("yyyy-MM-dd") + ".json"
             };
@@ -225,18 +239,18 @@ namespace HaTaskbar
             // Nicht die laufende Konfiguration ueberschreiben, darin steht die Anmeldung
             if (string.Equals(System.IO.Path.GetFullPath(d.FileName), System.IO.Path.GetFullPath(cfg.FilePath), StringComparison.OrdinalIgnoreCase))
             {
-                backupNote.Text = "Nicht gesichert: Diese Datei benutzt die App selbst. Bitte einen anderen Namen wählen.";
+                backupNote.Text = L.T("Nicht gesichert: Diese Datei benutzt die App selbst. Bitte einen anderen Namen wählen.");
                 return;
             }
-            try { cfg.Export(d.FileName); backupNote.Text = "Gesichert: " + d.FileName; }
-            catch (Exception e) { backupNote.Text = "Nicht gesichert: " + e.Message; }
+            try { cfg.Export(d.FileName); backupNote.Text = L.T("Gesichert: ") + d.FileName; }
+            catch (Exception e) { backupNote.Text = L.T("Nicht gesichert: ") + e.Message; }
         }
 
         void LoadBackup()
         {
             var d = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Einstellungen wiederherstellen", Filter = "Sicherung (*.json)|*.json",
+                Title = L.T("Einstellungen wiederherstellen"), Filter = L.T("Sicherung (*.json)|*.json"),
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
             };
             if (d.ShowDialog(this) != true) return;
@@ -244,23 +258,23 @@ namespace HaTaskbar
             try
             {
                 Config c = Config.ReadBackup(d.FileName);
-                if (MessageBox.Show(this, "Die Sicherung enthält " + c.Items.Count + " Werte und " + c.Hotkeys.Count + " Tastenkürzel.\n\nJetzige Einstellungen ersetzen?",
-                    "Wiederherstellen", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                if (MessageBox.Show(this, L.T("Die Sicherung enthält {0} Werte und {1} Tastenkürzel.\n\nJetzige Einstellungen ersetzen?", c.Items.Count, c.Hotkeys.Count),
+                    L.T("Wiederherstellen"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
                 apply.Stop();
                 // Wer gerade den letzten Rueckweg einspielt, behaelt die Datei, bis sie gelesen ist (oben schon geschehen)
                 cfg.Export(undo);
                 cfg.Restore(c);
             }
-            catch (Exception e) { backupNote.Text = "Nicht wiederhergestellt: " + e.Message; return; }
-            App.Me.Reload("Wiederhergestellt. Der Stand davor liegt in " + undo);
+            catch (Exception e) { backupNote.Text = L.T("Nicht wiederhergestellt: ") + e.Message; return; }
+            App.Me.Reload(L.T("Wiederhergestellt. Der Stand davor liegt in ") + undo);
         }
 
         StackPanel KeyTab()
         {
             var p = new StackPanel();
-            p.Children.Add(Wrap("Kürzel gelten überall in Windows. Klicke in das Feld und drücke die gewünschte Kombination."));
+            p.Children.Add(Wrap(L.T("Kürzel gelten überall in Windows. Klicke in das Feld und drücke die gewünschte Kombination.")));
             p.Children.Add(keys);
-            var add = new Button { Content = "Kürzel hinzufügen", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+            var add = new Button { Content = L.T("Kürzel hinzufügen"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
             add.Click += delegate { cfg.Hotkeys.Add(new Hotkey { Action = "entity" }); BuildKeys(); Later(); };
             p.Children.Add(add);
             return p;
@@ -269,24 +283,24 @@ namespace HaTaskbar
         StackPanel PcTab()
         {
             var p = new StackPanel();
-            p.Children.Add(Setting("Diesen PC an Home Assistant melden",
-                "Legt dort das Gerät „" + Environment.MachineName + "“ an, mit Aktiv, Gesperrt, Akku, Lädt und dem, was du unten wählst. Eingaben werden nie übertragen.",
+            p.Children.Add(Setting(L.T("Diesen PC an Home Assistant melden"),
+                L.T("Legt dort das Gerät „{0}“ an, mit Aktiv, Gesperrt, Akku, Lädt und dem, was du unten wählst. Eingaben werden nie übertragen.", Environment.MachineName),
                 Switch(cfg.PcEnabled, v => { cfg.PcEnabled = v; App.Me.Pc.Reset(); ShowPc(); })));
             pcNote.TextWrapping = TextWrapping.Wrap;
             pcNote.Margin = new Thickness(0, 12, 0, 8);
             p.Children.Add(pcNote);
-            p.Children.Add(Setting("Nachrichten anzeigen",
-                "Home Assistant schickt sie mit der Aktion notify.mobile_app_" + System.Text.RegularExpressions.Regex.Replace(Environment.MachineName.ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_') + ". Der PC muss dafür an sein.",
+            p.Children.Add(Setting(L.T("Nachrichten anzeigen"),
+                L.T("Home Assistant schickt sie mit der Aktion {0}. Der PC muss dafür an sein.", "notify.mobile_app_" + System.Text.RegularExpressions.Regex.Replace(Environment.MachineName.ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_')),
                 Switch(!cfg.PcNoMessages, v => { cfg.PcNoMessages = !v; App.Me.Pc.Refresh(); })));
-            p.Children.Add(Setting("Ton bei Nachrichten", null, Switch(!cfg.PcSilent, v => cfg.PcSilent = !v)));
-            p.Children.Add(Setting("Befehle erlauben", "Automationen dürfen den PC sperren, in den Energiesparmodus schicken, den Bildschirm ausschalten sowie Ton und Medien steuern.",
+            p.Children.Add(Setting(L.T("Ton bei Nachrichten"), null, Switch(!cfg.PcSilent, v => cfg.PcSilent = !v)));
+            p.Children.Add(Setting(L.T("Befehle erlauben"), L.T("Automationen dürfen den PC sperren, in den Energiesparmodus schicken, den Bildschirm ausschalten sowie Ton und Medien steuern."),
                 Switch(cfg.PcCommands, v => { cfg.PcCommands = v; App.Me.Pc.Refresh(); })));
-            p.Children.Add(Setting("Inaktiv nach", "So lange ohne Maus und Tastatur gilt der PC noch als benutzt", PickInt(Idles, cfg.PcIdleMinutes, v => cfg.PcIdleMinutes = v)));
-            p.Children.Add(Setting("Messwerte senden", "Auslastung, Netzwerk, Speicherplatz und Windows. Alles andere wird sofort gemeldet.", PickInt(Intervals, cfg.PcSeconds, v => { cfg.PcSeconds = v; App.Me.Pc.Refresh(); })));
+            p.Children.Add(Setting(L.T("Inaktiv nach"), L.T("So lange ohne Maus und Tastatur gilt der PC noch als benutzt"), PickInt(Idles, cfg.PcIdleMinutes, v => cfg.PcIdleMinutes = v)));
+            p.Children.Add(Setting(L.T("Messwerte senden"), L.T("Auslastung, Netzwerk, Speicherplatz und Windows. Alles andere wird sofort gemeldet."), PickInt(Intervals, cfg.PcSeconds, v => { cfg.PcSeconds = v; App.Me.Pc.Refresh(); })));
             foreach (string[] g in PcSensors.Groups)
             {
                 string key = g[0];
-                p.Children.Add(Setting(g[1], g[2], Switch(cfg.PcGroups.Contains(key), v =>
+                p.Children.Add(Setting(L.T(g[1]), L.T(g[2]), Switch(cfg.PcGroups.Contains(key), v =>
                 {
                     cfg.PcGroups.Remove(key);
                     if (v) cfg.PcGroups.Add(key);
@@ -299,39 +313,60 @@ namespace HaTaskbar
         void ShowPc()
         {
             pcNote.Text = App.Me.Pc.Message != "" ? App.Me.Pc.Message
-                : cfg.PcEnabled ? "Wird angemeldet …"
-                : cfg.PcHook != null ? "Ausgeschaltet. Das Gerät bleibt in Home Assistant, bis du es dort unter „Mobile App“ löschst." : "";
+                : cfg.PcEnabled ? L.T("Wird angemeldet …")
+                : cfg.PcHook != null ? L.T("Ausgeschaltet. Das Gerät bleibt in Home Assistant, bis du es dort unter „Mobile App“ löschst.") : "";
         }
 
         StackPanel Behaviour()
         {
             var p = new StackPanel();
-            p.Children.Add(Setting("Mit Windows starten", null, Switch(App.Autostart, v => App.Autostart = v)));
-            p.Children.Add(Setting("Klick öffnet", "Das andere erreichst du per Rechtsklick", Pick(Clicks, cfg.Click, v => cfg.Click = v)));
+            p.Children.Add(Setting(L.T("Sprache"), L.English ? "Sprache der App" : "Language", Pick(L.Choices, L.English ? "en" : "de", v =>
+            {
+                cfg.Language = v;
+                Dispatcher.BeginInvoke(new Action(App.Me.ChangeLanguage));  // dieses Fenster wird dabei ersetzt
+            })));
+            p.Children.Add(Setting(L.T("Mit Windows starten"), null, Switch(App.Autostart, v => App.Autostart = v)));
+            p.Children.Add(Setting(L.T("Klick öffnet"), L.T("Das andere erreichst du per Rechtsklick"), Pick(Clicks, cfg.Click, v => cfg.Click = v)));
             var path = Input(cfg.StartPath, 220, v => cfg.StartPath = v);
-            path.ToolTip = "Leer lassen für die Startseite";
-            p.Children.Add(Setting("Seite in Home Assistant", "Dashboard, das sich im Browser öffnet, z. B. /lovelace/0", path));
-            p.Children.Add(Setting("Bei Vollbild ausblenden", "Für Spiele und Videos", Switch(!cfg.KeepFullscreen, v => cfg.KeepFullscreen = !v)));
-            p.Children.Add(Setting("Warnfarbe", "Für Werte, die warnen, und für Hinweise. Einzeln einstellbar unter Werte → Mehr.", new ColorChoice(cfg.WarnColor, "Standard", () => "Warn", v => { cfg.WarnColor = v; Later(); })));
-            p.Children.Add(Setting("Alarmfarbe", "Für die zweite Stufe. Ab wann ein Wert Alarm gibt, stellst du unter Werte → Mehr ein.", new ColorChoice(cfg.AlarmColor, "Standard", () => "Alarm", v => { cfg.AlarmColor = v; Later(); })));
-            var test = new Button { Content = "Testen" };
-            test.Click += delegate { App.Me.Notifier.Show("HA Taskleiste", "So sieht ein Hinweis aus."); };
-            p.Children.Add(Setting("Hinweise bei Warnung", "Je Wert einschaltbar unter Werte → Mehr. Höchstens alle 10 Minuten pro Wert, nicht bei Vollbild.", test));
-            var alarm = new Button { Content = "Testen" };
-            alarm.Click += delegate { App.Me.Notifier.ShowAlarm("HA Taskleiste", "Alarm: So sieht ein Alarm aus.", null); };
-            p.Children.Add(Setting("Hinweise bei Alarm", "Erscheinen auch bei Vollbild. Höchstens alle 10 Minuten pro Wert.", alarm));
-            p.Children.Add(Setting("Ton bei Alarm", null, Switch(!cfg.AlarmSilent, v => cfg.AlarmSilent = !v)));
-            p.Children.Add(Setting("Alarm anzeigen für", null, PickInt(Stays, cfg.AlarmSeconds, v => cfg.AlarmSeconds = v)));
-            p.Children.Add(Setting("Benachrichtigungen anzeigen für", "Gilt für Warnungen und Nachrichten aus Home Assistant. Mit der Maus darauf bleiben sie stehen.", PickInt(Stays, cfg.MessageSeconds.Value, v => cfg.MessageSeconds = v)));
-            p.Children.Add(Setting("Mit Knöpfen anzeigen für", "Für Nachrichten, auf die du antworten kannst", PickInt(Stays, cfg.ButtonSeconds.Value, v => cfg.ButtonSeconds = v)));
+            path.ToolTip = L.T("Leer lassen für die Startseite");
+            p.Children.Add(Setting(L.T("Seite in Home Assistant"), L.T("Dashboard, das sich im Browser öffnet, z. B. /lovelace/0"), path));
+            p.Children.Add(Setting(L.T("Bei Vollbild ausblenden"), L.T("Für Spiele und Videos"), Switch(!cfg.KeepFullscreen, v => cfg.KeepFullscreen = !v)));
+            p.Children.Add(Setting(L.T("Warnfarbe"), L.T("Für Werte, die warnen, und für Hinweise. Einzeln einstellbar unter Werte → Mehr."), new ColorChoice(cfg.WarnColor, L.T("Standard"), () => "Warn", v => { cfg.WarnColor = v; Later(); })));
+            p.Children.Add(Setting(L.T("Alarmfarbe"), L.T("Für die zweite Stufe. Ab wann ein Wert Alarm gibt, stellst du unter Werte → Mehr ein."), new ColorChoice(cfg.AlarmColor, L.T("Standard"), () => "Alarm", v => { cfg.AlarmColor = v; Later(); })));
+            var test = new Button { Content = L.T("Testen") };
+            test.Click += delegate { App.Me.Notifier.Show("HA Taskleiste", L.T("So sieht ein Hinweis aus.")); };
+            p.Children.Add(Setting(L.T("Hinweise bei Warnung"), L.T("Je Wert einschaltbar unter Werte → Mehr. Höchstens alle 10 Minuten pro Wert, nicht bei Vollbild."), test));
+            var alarm = new Button { Content = L.T("Testen") };
+            alarm.Click += delegate { App.Me.Notifier.ShowAlarm("HA Taskleiste", L.T("Alarm: So sieht ein Alarm aus."), null); };
+            p.Children.Add(Setting(L.T("Hinweise bei Alarm"), L.T("Erscheinen auch bei Vollbild. Höchstens alle 10 Minuten pro Wert."), alarm));
+            p.Children.Add(Setting(L.T("Ton bei Alarm"), null, Switch(!cfg.AlarmSilent, v => cfg.AlarmSilent = !v)));
+            p.Children.Add(Setting(L.T("Alarm anzeigen für"), null, PickInt(Stays, cfg.AlarmSeconds, v => cfg.AlarmSeconds = v)));
+            p.Children.Add(Setting(L.T("Benachrichtigungen anzeigen für"), L.T("Gilt für Warnungen und Nachrichten aus Home Assistant. Mit der Maus darauf bleiben sie stehen."), PickInt(Stays, cfg.MessageSeconds.Value, v => cfg.MessageSeconds = v)));
+            p.Children.Add(Setting(L.T("Mit Knöpfen anzeigen für"), L.T("Für Nachrichten, auf die du antworten kannst"), PickInt(Stays, cfg.ButtonSeconds.Value, v => cfg.ButtonSeconds = v)));
+            p.Children.Add(Setting(L.T("Neue Versionen melden"), L.T("Fragt beim Start und dann einmal am Tag bei GitHub nach. Daten aus deinem Home Assistant gehen dabei nicht mit."),
+                Switch(!cfg.NoUpdateCheck, v => { cfg.NoUpdateCheck = !v; if (v) App.Me.Updates.Check(); })));
+            updateNote.Margin = new Thickness(0, 0, 12, 0);
+            updateButton.Click += delegate { if (App.Me.Updates.Newer != null) App.Browse(Updates.Page); else App.Me.Updates.Check(); };
+            var now = new StackPanel { Orientation = Orientation.Horizontal };
+            now.Children.Add(updateNote);
+            now.Children.Add(updateButton);
+            p.Children.Add(Setting(L.T("Version {0}", Updates.Current), null, now));
             return p;
+        }
+
+        void ShowUpdate()
+        {
+            Updates u = App.Me.Updates;
+            updateNote.Text = u.Note;
+            updateButton.Content = u.Newer != null ? L.T("Herunterladen") : L.T("Jetzt prüfen");
+            updateButton.IsEnabled = !u.Busy;
         }
 
         StackPanel Connection()
         {
             var p = new StackPanel();
             url.Text = cfg.Url;
-            p.Children.Add(Labeled("Adresse", url));
+            p.Children.Add(Labeled(L.T("Adresse"), url));
             login.SetResourceReference(StyleProperty, "Primary");
             login.Click += delegate { DoLogin(); };
             logout.Margin = new Thickness(8, 0, 0, 0);
@@ -344,14 +379,14 @@ namespace HaTaskbar
             line.Children.Add(status);
             p.Children.Add(line);
 
-            var use = new Button { Content = "Übernehmen", Margin = new Thickness(8, 0, 0, 0) };
+            var use = new Button { Content = L.T("Übernehmen"), Margin = new Thickness(8, 0, 0, 0) };
             use.Click += delegate { UseToken(); };
             var tl = new DockPanel();
             DockPanel.SetDock(use, Dock.Right);
             tl.Children.Add(use);
             tl.Children.Add(token);
-            p.Children.Add(Labeled("Oder Token", tl));
-            AutomationProperties.SetName(token, "Langlebiges Zugriffstoken");
+            p.Children.Add(Labeled(L.T("Oder Token"), tl));
+            AutomationProperties.SetName(token, L.T("Langlebiges Zugriffstoken"));
             return p;
         }
 
@@ -417,21 +452,20 @@ namespace HaTaskbar
         TextBox StateInput(string text, Action<string> set)
         {
             TextBox t = Input(text, 170, set);
-            t.ToolTip = "Für Werte ohne Zahl, z. B. Offen, An oder on";
+            t.ToolTip = L.T("Für Werte ohne Zahl, z. B. Offen, An oder on");
             return t;
         }
 
         TextBox NumberInput(double? value, Action<double?> set)
         {
-            var t = new TextBox { Text = value == null ? "" : value.Value.ToString(Format.De), Width = 170 };
+            var t = new TextBox { Text = value == null ? "" : value.Value.ToString(L.Culture), Width = 170 };
             t.TextChanged += delegate
             {
-                double v;
-                bool ok = double.TryParse(t.Text.Trim().Replace('.', ',').Replace('−', '-'), NumberStyles.Float, Format.De, out v);
-                bool bad = !ok && t.Text.Trim() != "";
+                double? v = Format.Parse(t.Text);
+                bool bad = v == null && t.Text.Trim() != "";
                 t.SetResourceReference(BorderBrushProperty, bad ? "Warn" : "Line");
-                t.ToolTip = bad ? "Bitte eine Zahl eingeben" : null;
-                set(ok ? v : (double?)null);
+                t.ToolTip = bad ? L.T("Bitte eine Zahl eingeben") : null;
+                set(v);
                 Later();
             };
             return t;
@@ -445,7 +479,7 @@ namespace HaTaskbar
         // Knopf, der die gewaehlte Entitaet zeigt und die Auswahl oeffnet
         Button Choose(string title, string current, string[] domains, Action<string, string> set)
         {
-            var b = new Button { Content = App.Text(current ?? "Wählen …", 13, "Fg"), ToolTip = current };
+            var b = new Button { Content = App.Text(current ?? L.T("Wählen …"), 13, "Fg"), ToolTip = current };
             b.Click += delegate
             {
                 var d = new EntityDialog(this, title, domains);
@@ -462,10 +496,16 @@ namespace HaTaskbar
         ComboBox Pick(string[][] options, string value, Action<string> set)
         {
             var c = new ComboBox { Width = 220 };
-            foreach (string[] o in options) c.Items.Add(o[1]);
+            foreach (string[] o in options) c.Items.Add(L.T(o[1]));
             c.SelectedIndex = Math.Max(0, Array.FindIndex(options, o => o[0] == (value ?? "")));
             c.SelectionChanged += delegate { set(options[c.SelectedIndex][0]); Later(); };
-            // Mausrad soll die Seite scrollen, nicht unbemerkt die Auswahl aendern
+            KeepWheel(c);
+            return c;
+        }
+
+        // Mausrad soll die Seite scrollen, nicht unbemerkt die Auswahl aendern
+        public static void KeepWheel(ComboBox c)
+        {
             c.PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e)
             {
                 if (c.IsDropDownOpen) return;
@@ -473,7 +513,6 @@ namespace HaTaskbar
                 var up = c.Parent as UIElement;
                 if (up != null) up.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
             };
-            return c;
         }
 
         // ---------- Werte ----------
@@ -481,7 +520,7 @@ namespace HaTaskbar
         void BuildItems()
         {
             items.Children.Clear();
-            if (cfg.Items.Count == 0) items.Children.Add(Wrap("Noch keine Werte. Suche oben nach einer Entität und füge sie hinzu."));
+            if (cfg.Items.Count == 0) items.Children.Add(Wrap(L.T("Noch keine Werte. Suche oben nach einer Entität und füge sie hinzu.")));
             for (int n = 0; n < cfg.Items.Count; n++) items.Children.Add(ItemRow(cfg.Items[n], n));
         }
 
@@ -490,27 +529,27 @@ namespace HaTaskbar
             var d = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             CheckBox bar = Switch(i.Bar, v => i.Bar = v);
             bar.Margin = new Thickness(0, 0, 10, 0);
-            bar.ToolTip = "In der Taskleiste zeigen";
-            AutomationProperties.SetName(bar, i.Name + " in der Taskleiste zeigen");
+            bar.ToolTip = L.T("In der Taskleiste zeigen");
+            AutomationProperties.SetName(bar, L.T("{0} in der Taskleiste zeigen", i.Name));
             d.Children.Add(bar);
             TextBlock icon = App.IconText(Format.Glyph(i), 16, "Fg");
             icon.TextAlignment = TextAlignment.Center;
             d.Children.Add(new Border { Width = 26, Margin = new Thickness(0, 0, 4, 0), Child = icon });
             var name = new TextBox { Text = i.Name, Width = 170 };
-            AutomationProperties.SetName(name, "Name für " + i.Entity);
+            AutomationProperties.SetName(name, L.T("Name für {0}", i.Entity));
             name.TextChanged += delegate { i.Name = name.Text; Later(); };
             d.Children.Add(name);
 
             var box = new StackPanel();
-            AddRight(d, "✕", "Entfernen", true, delegate { cfg.Items.Remove(i); open.Remove(i); BuildItems(); Later(); });
-            AddRight(d, "↓", "Nach unten", n < cfg.Items.Count - 1, delegate { MoveItem(n, n + 1); });
-            AddRight(d, "↑", "Nach oben", n > 0, delegate { MoveItem(n, n - 1); });
+            AddRight(d, "✕", L.T("Entfernen"), true, delegate { cfg.Items.Remove(i); open.Remove(i); BuildItems(); Later(); });
+            AddRight(d, "↓", L.T("Nach unten"), n < cfg.Items.Count - 1, delegate { MoveItem(n, n + 1); });
+            AddRight(d, "↑", L.T("Nach oben"), n > 0, delegate { MoveItem(n, n - 1); });
             Button more = null;
-            more = AddRight(d, open.Contains(i) ? "Weniger" : "Mehr", "Weitere Optionen für " + i.Name, true, delegate
+            more = AddRight(d, open.Contains(i) ? L.T("Weniger") : L.T("Mehr"), L.T("Weitere Optionen für {0}", i.Name), true, delegate
             {
                 if (open.Remove(i)) box.Children.RemoveAt(1);
                 else { open.Add(i); box.Children.Add(Details(i, icon)); }
-                more.Content = open.Contains(i) ? "Weniger" : "Mehr";
+                more.Content = open.Contains(i) ? L.T("Weniger") : L.T("Mehr");
             });
             more.Width = 76;
             TextBlock id = App.Text(i.Entity, 12, "Dim");
@@ -530,7 +569,7 @@ namespace HaTaskbar
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
 
-            Field(g, "Symbol", Pick(Format.Icons, i.Icon, v =>
+            Field(g, L.T("Symbol"), Pick(Format.Icons, i.Icon, v =>
             {
                 i.Icon = v;
                 icon.Text = Format.Glyph(i);
@@ -538,35 +577,35 @@ namespace HaTaskbar
             }));
             if (Format.IsCamera(i))
             {
-                Field(g, "Im Aufklappfenster", Switch(!i.HidePanel, v => i.HidePanel = !v));
-                Field(g, "Einblenden bei", Choose("Auslöser für das Kamerabild", i.Trigger, TriggerDomains, (id, n) => { i.Trigger = id; }));
-                var none = new Button { Content = "Kein Auslöser" };
+                Field(g, L.T("Im Aufklappfenster"), Switch(!i.HidePanel, v => i.HidePanel = !v));
+                Field(g, L.T("Einblenden bei"), Choose(L.T("Auslöser für das Kamerabild"), i.Trigger, TriggerDomains, (id, n) => { i.Trigger = id; }));
+                var none = new Button { Content = L.T("Kein Auslöser") };
                 none.Click += delegate { i.Trigger = null; BuildItems(); Later(); };
                 Field(g, "", none);
                 return Frame(g);
             }
-            Field(g, "Farbe", Pick(Format.Colors, i.Color, v => i.Color = v));
-            Field(g, "Anzeigen", Pick(Attributes(i), i.Attribute, v => i.Attribute = v == "" ? null : v));
-            Field(g, "Nachkommastellen", Pick(Digits, i.Decimals == null ? "" : i.Decimals.ToString(), v => i.Decimals = v == "" ? (int?)null : int.Parse(v)));
+            Field(g, L.T("Farbe"), Pick(Format.Colors, i.Color, v => i.Color = v));
+            Field(g, L.T("Anzeigen"), Pick(Attributes(i), i.Attribute, v => i.Attribute = v == "" ? null : v));
+            Field(g, L.T("Nachkommastellen"), Pick(Digits, i.Decimals == null ? "" : i.Decimals.ToString(), v => i.Decimals = v == "" ? (int?)null : int.Parse(v)));
             TextBox unit = Input(i.Unit, 170, v => i.Unit = v);
-            unit.ToolTip = "Leer lassen für die Einheit aus Home Assistant";
-            Field(g, "Eigene Einheit", unit);
-            Field(g, "Einheit anzeigen", Switch(!i.HideUnit, v => i.HideUnit = !v));
-            Field(g, "Warnen ab", NumberInput(i.WarnAbove, v => i.WarnAbove = v));
-            Field(g, "Warnen bis", NumberInput(i.WarnBelow, v => i.WarnBelow = v));
-            Field(g, "Warnen bei Text", StateInput(i.WarnState, v => i.WarnState = v));
-            Field(g, "Warnfarbe", new ColorChoice(i.WarnColor, "Wie eingestellt", () => Format.LevelColor(null, 1), v => { i.WarnColor = v; Later(); }));
-            Field(g, "Alarm ab", NumberInput(i.AlarmAbove, v => i.AlarmAbove = v));
-            Field(g, "Alarm bis", NumberInput(i.AlarmBelow, v => i.AlarmBelow = v));
-            Field(g, "Alarm bei Text", StateInput(i.AlarmState, v => i.AlarmState = v));
-            Field(g, "Alarmfarbe", new ColorChoice(i.AlarmColor, "Wie eingestellt", () => Format.LevelColor(null, 2), v => { i.AlarmColor = v; Later(); }));
-            Field(g, "Hinweis bei Warnung", Switch(i.Notify, v => i.Notify = v));
-            Field(g, "Hinweis bei Alarm", Switch(!i.AlarmQuiet, v => i.AlarmQuiet = !v));
-            Field(g, "Leiste: nur bei Warnung oder Alarm", Switch(i.OnlyWarn, v => i.OnlyWarn = v));
-            Field(g, "Im Aufklappfenster", Switch(!i.HidePanel, v => i.HidePanel = !v));
-            Field(g, "Im Wechsel zeigen", Switch(i.Rotate, v => i.Rotate = v));
-            Field(g, "Verlaufskurve", Switch(!i.HideChart, v => i.HideChart = !v));
-            Field(g, "Kurvenfarbe", new ColorChoice(i.ChartColor, "Wie eingestellt", () => Format.ChartColor(i, false), v => { i.ChartColor = v; Later(); }));
+            unit.ToolTip = L.T("Leer lassen für die Einheit aus Home Assistant");
+            Field(g, L.T("Eigene Einheit"), unit);
+            Field(g, L.T("Einheit anzeigen"), Switch(!i.HideUnit, v => i.HideUnit = !v));
+            Field(g, L.T("Warnen ab"), NumberInput(i.WarnAbove, v => i.WarnAbove = v));
+            Field(g, L.T("Warnen bis"), NumberInput(i.WarnBelow, v => i.WarnBelow = v));
+            Field(g, L.T("Warnen bei Text"), StateInput(i.WarnState, v => i.WarnState = v));
+            Field(g, L.T("Warnfarbe"), new ColorChoice(i.WarnColor, L.T("Wie eingestellt"), () => Format.LevelColor(null, 1), v => { i.WarnColor = v; Later(); }));
+            Field(g, L.T("Alarm ab"), NumberInput(i.AlarmAbove, v => i.AlarmAbove = v));
+            Field(g, L.T("Alarm bis"), NumberInput(i.AlarmBelow, v => i.AlarmBelow = v));
+            Field(g, L.T("Alarm bei Text"), StateInput(i.AlarmState, v => i.AlarmState = v));
+            Field(g, L.T("Alarmfarbe"), new ColorChoice(i.AlarmColor, L.T("Wie eingestellt"), () => Format.LevelColor(null, 2), v => { i.AlarmColor = v; Later(); }));
+            Field(g, L.T("Hinweis bei Warnung"), Switch(i.Notify, v => i.Notify = v));
+            Field(g, L.T("Hinweis bei Alarm"), Switch(!i.AlarmQuiet, v => i.AlarmQuiet = !v));
+            Field(g, L.T("Leiste: nur bei Warnung oder Alarm"), Switch(i.OnlyWarn, v => i.OnlyWarn = v));
+            Field(g, L.T("Im Aufklappfenster"), Switch(!i.HidePanel, v => i.HidePanel = !v));
+            Field(g, L.T("Im Wechsel zeigen"), Switch(i.Rotate, v => i.Rotate = v));
+            Field(g, L.T("Verlaufskurve"), Switch(!i.HideChart, v => i.HideChart = !v));
+            Field(g, L.T("Kurvenfarbe"), new ColorChoice(i.ChartColor, L.T("Wie eingestellt"), () => Format.ChartColor(i, false), v => { i.ChartColor = v; Later(); }));
             return Frame(g);
         }
 
@@ -623,14 +662,14 @@ namespace HaTaskbar
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 2, 0, 0);
             Action<string> say = s => { note.Text = s; note.Visibility = s == "" ? Visibility.Collapsed : Visibility.Visible; };
-            say(App.Me.Keys.Taken.Contains(k) ? "Dieses Kürzel benutzt schon ein anderes Programm" : "");
+            say(App.Me.Keys.Taken.Contains(k) ? L.T("Dieses Kürzel benutzt schon ein anderes Programm") : "");
 
             var d = new DockPanel();
             var box = new TextBox { Text = Hotkeys.Text(k), Width = 190, IsReadOnly = true, IsReadOnlyCaretVisible = false };
-            AutomationProperties.SetName(box, "Tastenkürzel");
+            AutomationProperties.SetName(box, L.T("Tastenkürzel"));
             // Aufnahme erst auf Klick oder Enter: beim Reiterwechsel bekommt das erste Feld von selbst den Fokus
             bool capture = false;
-            Action start = delegate { capture = true; App.Me.Keys.Clear(); box.Text = "Kombination drücken …"; };
+            Action start = delegate { capture = true; App.Me.Keys.Clear(); box.Text = L.T("Kombination drücken …"); };
             // Verzoegert: aendert sich der Text schon beim Loslassen, gibt das Textfeld die Maus nicht mehr frei
             box.PreviewMouseLeftButtonUp += delegate { Dispatcher.BeginInvoke(new Action(delegate { if (!capture && box.IsKeyboardFocused) start(); })); };
             box.LostKeyboardFocus += delegate
@@ -639,7 +678,7 @@ namespace HaTaskbar
                 capture = false;
                 box.Text = Hotkeys.Text(k);
                 App.Me.Keys.Apply(cfg.Hotkeys);
-                if (App.Me.Keys.Taken.Contains(k)) say("Dieses Kürzel benutzt schon ein anderes Programm");
+                if (App.Me.Keys.Taken.Contains(k)) say(L.T("Dieses Kürzel benutzt schon ein anderes Programm"));
             };
             box.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
@@ -657,7 +696,7 @@ namespace HaTaskbar
                 if (key == Key.Escape && mods == 0) { Keyboard.ClearFocus(); return; }
                 int vk = KeyInterop.VirtualKeyFromKey(key);
                 string bad = Hotkeys.Problem(mods, vk) ??
-                    (cfg.Hotkeys.Any(o => o != k && o.Vk == vk && o.Mods == mods) ? "Dieses Kürzel hast du schon vergeben" : null);
+                    (cfg.Hotkeys.Any(o => o != k && o.Vk == vk && o.Mods == mods) ? L.T("Dieses Kürzel hast du schon vergeben") : null);
                 if (bad != null) { say(bad); return; }
                 k.Mods = mods;
                 k.Vk = vk;
@@ -667,10 +706,10 @@ namespace HaTaskbar
             };
             d.Children.Add(box);
 
-            AddRight(d, "✕", "Kürzel entfernen", true, delegate { cfg.Hotkeys.Remove(k); BuildKeys(); Later(); });
-            Button target = Choose("Was soll geschaltet werden?", k.Entity, Switchable, (id, n) => { k.Entity = id; k.Name = n; });
+            AddRight(d, "✕", L.T("Kürzel entfernen"), true, delegate { cfg.Hotkeys.Remove(k); BuildKeys(); Later(); });
+            Button target = Choose(L.T("Was soll geschaltet werden?"), k.Entity, Switchable, (id, n) => { k.Entity = id; k.Name = n; });
             target.Margin = new Thickness(8, 0, 4, 0);
-            AutomationProperties.SetName(target, "Entität wählen");
+            AutomationProperties.SetName(target, L.T("Entität wählen"));
             target.Visibility = k.Action == "entity" ? Visibility.Visible : Visibility.Hidden;
             ComboBox act = Pick(KeyActions, k.Action, v =>
             {
@@ -679,7 +718,7 @@ namespace HaTaskbar
             });
             act.Width = 200;
             act.Margin = new Thickness(8, 0, 0, 0);
-            AutomationProperties.SetName(act, "Aktion");
+            AutomationProperties.SetName(act, L.T("Aktion"));
             d.Children.Add(act);
             d.Children.Add(target);
             var p = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
@@ -721,12 +760,12 @@ namespace HaTaskbar
                 if (q != search.Text.Trim()) return;  // inzwischen weitergetippt: der neue Durchlauf zeigt die Treffer
                 results.Children.Clear();
             }
-            if (err != null) { results.Children.Add(Wrap("Suche nicht möglich: " + err)); return; }
+            if (err != null) { results.Children.Add(Wrap(L.T("Suche nicht möglich: ") + err)); return; }
             // Schon vorhandene bleiben waehlbar: dieselbe Entitaet kann mehrere Attribute zeigen
             var hits = EntityDialog.Search(all, q).OrderBy(k => k.Value.State == "unavailable" || k.Value.State == "unknown").ThenBy(k => k.Key).ToList();
-            if (hits.Count == 0) results.Children.Add(Wrap("Keine passende Entität gefunden."));
+            if (hits.Count == 0) results.Children.Add(Wrap(L.T("Keine passende Entität gefunden.")));
             foreach (var h in hits.Take(20)) results.Children.Add(Hit(h.Key, h.Value));
-            if (hits.Count > 20) results.Children.Add(Wrap((hits.Count - 20) + " weitere Treffer. Suche genauer eingrenzen."));
+            if (hits.Count > 20) results.Children.Add(Wrap(L.T("{0} weitere Treffer. Suche genauer eingrenzen.", hits.Count - 20)));
         }
 
         UIElement Hit(string id, EntityState s)
@@ -734,7 +773,7 @@ namespace HaTaskbar
             string name = s.A("friendly_name") ?? id;
             TextBlock v = App.Text(Format.Value(new Item { Entity = id }, s), 13, "Fg");
             v.MaxWidth = 140;
-            return EntityDialog.Hit(id, name, name + " hinzufügen", v, delegate
+            return EntityDialog.Hit(id, name, L.T("{0} hinzufügen", name), v, delegate
             {
                 cfg.Items.Insert(0, new Item { Entity = id, Name = name });
                 search.Clear();  // der neue Wert steht jetzt direkt darunter, ganz oben in der Liste
@@ -751,10 +790,10 @@ namespace HaTaskbar
             if (loginCts != null) return;
             var c = App.Me.Client;
             logout.Visibility = cfg.Secret == null ? Visibility.Collapsed : Visibility.Visible;
-            string s = c.Status == Link.Online ? "Verbunden"
-                : c.Status == Link.Connecting ? "Verbinde …"
-                : c.Status == Link.Offline ? "Nicht erreichbar: " + c.Error
-                : c.Error ?? "Noch nicht angemeldet";
+            string s = c.Status == Link.Online ? L.T("Verbunden")
+                : c.Status == Link.Connecting ? L.T("Verbinde …")
+                : c.Status == Link.Offline ? L.T("Nicht erreichbar: ") + c.Error
+                : c.Error ?? L.T("Noch nicht angemeldet");
             if (s == lastStatus) return;  // laufende Messwerte sollen Hinweise nicht ueberschreiben
             status.Text = lastStatus = s;
         }
@@ -762,7 +801,7 @@ namespace HaTaskbar
         bool TakeUrl(out string u)
         {
             u = Config.NormalizeUrl(url.Text);
-            if (u == null) { status.Text = "Diese Adresse ist ungültig. Beispiel: http://homeassistant.local:8123"; return false; }
+            if (u == null) { status.Text = L.T("Diese Adresse ist ungültig. Beispiel: http://homeassistant.local:8123"); return false; }
             url.Text = u;
             return true;
         }
@@ -789,14 +828,14 @@ namespace HaTaskbar
             string u;
             if (!TakeUrl(out u)) return;
             loginCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-            login.Content = "Abbrechen";
-            status.Text = "Warte auf die Anmeldung im Browser …";
+            login.Content = L.T("Abbrechen");
+            status.Text = L.T("Warte auf die Anmeldung im Browser …");
             string err = null, secret = null;
             try { secret = await Login.Run(u, loginCts.Token); }
-            catch (OperationCanceledException) { err = "Anmeldung abgebrochen"; }
-            catch (Exception e) { err = "Anmeldung fehlgeschlagen: " + e.GetBaseException().Message; }
+            catch (OperationCanceledException) { err = L.T("Anmeldung abgebrochen"); }
+            catch (Exception e) { err = L.T("Anmeldung fehlgeschlagen: ") + e.GetBaseException().Message; }
             loginCts = null;
-            login.Content = "Im Browser anmelden";
+            login.Content = L.T("Im Browser anmelden");
             if (secret == null) { status.Text = err; return; }
             SaveLogin(u, secret);
             if (IsLoaded) Activate();
@@ -804,13 +843,13 @@ namespace HaTaskbar
 
         async void DoLogout()
         {
-            string old = cfg.GetSecret(), u = cfg.Url, note = "Abgemeldet";
+            string old = cfg.GetSecret(), u = cfg.Url, note = L.T("Abgemeldet");
             SaveLogin(u, null);
             // Selbst eingefuegte Token gehoeren dem Benutzer und bleiben in Home Assistant bestehen
             if (old != null && old.StartsWith("refresh:", StringComparison.Ordinal))
             {
                 try { await HaClient.Revoke(u, old.Substring(8)); }
-                catch (Exception) { note = "Hier abgemeldet. Home Assistant war nicht erreichbar, der Zugang steht dort noch im Profil unter Sicherheit."; }
+                catch (Exception) { note = L.T("Hier abgemeldet. Home Assistant war nicht erreichbar, der Zugang steht dort noch im Profil unter Sicherheit."); }
             }
             if (cfg.Secret == null) status.Text = note;
         }
@@ -818,7 +857,7 @@ namespace HaTaskbar
         void UseToken()
         {
             string u, t = token.Password.Trim();
-            if (t == "") { status.Text = "Bitte zuerst ein Token einfügen."; return; }
+            if (t == "") { status.Text = L.T("Bitte zuerst ein Token einfügen."); return; }
             if (!TakeUrl(out u)) return;
             token.Clear();
             SaveLogin(u, "token:" + t);

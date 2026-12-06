@@ -41,6 +41,9 @@ namespace HaTaskbar
     public class Config
     {
         public string Url { get; set; }
+        public string Language { get; set; }     // "de" | "en", leer = wie Windows
+        public bool NoUpdateCheck { get; set; }
+        public string UpdateSeen { get; set; }   // diese neue Version wurde schon gemeldet
         public string Side { get; set; }         // "left" | "right"
         public string Secret { get; set; }       // DPAPI-verschluesselt: "refresh:..." oder "token:..."
         public string Size { get; set; }         // "s" | "m" | "l"
@@ -110,6 +113,7 @@ namespace HaTaskbar
         {
             Config c = this;
             if (c.Url == null) c.Url = "http://homeassistant.local:8123";
+            if (c.Language != "de" && c.Language != "en") c.Language = null;
             if (c.Side != "right") c.Side = "left";
             if (c.Size != "s" && c.Size != "l") c.Size = "m";
             if (c.Spacing != "s" && c.Spacing != "l") c.Spacing = "m";
@@ -137,7 +141,7 @@ namespace HaTaskbar
         // ---------- Sichern und Wiederherstellen ----------
 
         // Gehoert zu diesem PC und dieser Anmeldung, kommt nie in eine Sicherung und wird nie daraus uebernommen
-        static readonly string[] Private = { "Secret", "PcHook", "PcId", "PcEnabled", "PcKnown", "PcCommands", "PcPush" };
+        static readonly string[] Private = { "Secret", "PcHook", "PcId", "PcEnabled", "PcKnown", "PcCommands", "PcPush", "UpdateSeen" };
 
         static IEnumerable<System.Reflection.PropertyInfo> Shared()
         {
@@ -154,7 +158,7 @@ namespace HaTaskbar
         // Liest eine Sicherung, ohne etwas zu aendern
         public static Config ReadBackup(string path)
         {
-            const string no = "Das ist keine Sicherung der HA Taskleiste.";
+            string no = L.T("Das ist keine Sicherung der HA Taskleiste.");
             if (new FileInfo(path).Length > 1000000) throw new InvalidDataException(no);
             string text = File.ReadAllText(path, Encoding.UTF8);
             try
@@ -174,7 +178,9 @@ namespace HaTaskbar
         {
             // Die Anmeldung gilt nur fuer die jetzige Adresse: mit Anmeldung bleibt diese stehen
             string keep = Secret != null ? Url : NormalizeUrl(from.Url) ?? Url;
+            if (from.Language == null) from.Language = Language;  // Sicherung aus der Zeit vor der Sprachwahl
             foreach (var p in Shared()) p.SetValue(this, p.GetValue(from, null), null);
+            L.Use(Language);
             Url = keep;
         }
 
@@ -190,7 +196,7 @@ namespace HaTaskbar
             catch (UnauthorizedAccessException e) { why = e.Message; }
             if (again != null) again.Stop();
             if (why == null) { failed = 0; return; }
-            if (++failed == 10) App.Me.Notifier.Show("Einstellungen nicht gespeichert", why + " Die App versucht es weiter.");
+            if (++failed == 10) App.Me.Notifier.Show(L.T("Einstellungen nicht gespeichert"), why + L.T(" Die App versucht es weiter."));
             if (again == null)
             {
                 again = new DispatcherTimer();

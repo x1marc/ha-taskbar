@@ -11,7 +11,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskleiste")]
-[assembly: AssemblyVersion("1.12.0.0")]
+[assembly: AssemblyVersion("1.13.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
@@ -24,6 +24,7 @@ namespace HaTaskbar
         BarWindow bar;
         public Hotkeys Keys { get { return bar.Keys; } }
         public PcStatus Pc;
+        public readonly Updates Updates = new Updates();
         SettingsWindow settings;
         bool? light;
         string subscribed;
@@ -51,9 +52,10 @@ namespace HaTaskbar
                 try { app.Cfg = Config.Load(path); }
                 catch (Exception e)
                 {
-                    MessageBox.Show("Die Datei " + path + " ist nicht lesbar:\n\n" + e.Message, "HA Taskleiste");
+                    MessageBox.Show(L.T("Die Datei {0} ist nicht lesbar:\n\n{1}", path, e.Message), "HA Taskleiste");
                     return;
                 }
+                L.Use(app.Cfg.Language);
                 app.Startup += delegate
                 {
                     app.CheckTheme();
@@ -65,6 +67,7 @@ namespace HaTaskbar
                     };
                     app.Connect();
                     app.Pc = new PcStatus(app.Cfg, app.Client);
+                    app.Updates.Start();
                     if (app.Cfg.GetSecret() == null) app.OpenSettings();
                     ThreadPool.RegisterWaitForSingleObject(show,
                         delegate { app.Dispatcher.BeginInvoke(new Action(app.OpenSettings)); }, null, -1, false);
@@ -123,6 +126,28 @@ namespace HaTaskbar
             settings.ShowBackup(message);
         }
 
+        // Alles Sichtbare neu aufbauen, dazu die Namen der PC-Sensoren in Home Assistant
+        public void ChangeLanguage()
+        {
+            L.Use(Cfg.Language);
+            Notifier.ClosePinned();
+            SettingsWindow old = settings;
+            if (old != null)
+            {
+                var fresh = new SettingsWindow();
+                fresh.TakePlace(old);
+                old.Close();
+                settings = fresh;
+                settings.Closed += delegate { settings = null; };
+                settings.Show();
+            }
+            Cfg.Save();
+            Pc.Reset();
+            Updates.Forget();
+            if (Client.Status != Link.Online) Connect();  // die Fehlermeldung stuende sonst noch in der alten Sprache da
+            bar.Rebuild();
+        }
+
         public void OpenHa()
         {
             string u = Config.NormalizeUrl(Cfg.Url);
@@ -132,7 +157,7 @@ namespace HaTaskbar
         public static void Browse(string url)
         {
             try { Process.Start(url); }
-            catch (Exception e) { Me.Notifier.Show("Browser nicht geöffnet", e.Message); }
+            catch (Exception e) { Me.Notifier.Show(L.T("Browser nicht geöffnet"), e.Message); }
         }
 
         string Ids() { return string.Join(",", Cfg.AllIds()); }

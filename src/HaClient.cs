@@ -39,7 +39,7 @@ namespace HaTaskbar
     public class HttpStatusException : Exception
     {
         public readonly System.Net.HttpStatusCode Code;
-        public HttpStatusException(System.Net.HttpStatusCode c) : base("Home Assistant meldet HTTP " + (int)c) { Code = c; }
+        public HttpStatusException(System.Net.HttpStatusCode c) : base(L.T("Home Assistant meldet HTTP ") + (int)c) { Code = c; }
     }
 
     public class AuthException : Exception { public AuthException(string m) : base(m) { } }
@@ -103,7 +103,7 @@ namespace HaTaskbar
                 {
                     await Send(msg, tcs, true, handler).ConfigureAwait(false);
                     if (await Task.WhenAny(tcs.Task, Task.Delay(15000, Ct)).ConfigureAwait(false) != tcs.Task)
-                        throw new TimeoutException("Home Assistant antwortet nicht.");
+                        throw new TimeoutException(L.T("Home Assistant antwortet nicht."));
                     return await tcs.Task.ConfigureAwait(false);
                 }
                 finally
@@ -159,7 +159,7 @@ namespace HaTaskbar
                 {
                     string token = await GetToken(url, secret, ct).ConfigureAwait(false);
                     await Run(url, token, ids, states, () => { wasOnline = true; }, ct).ConfigureAwait(false);
-                    err = "Verbindung getrennt";
+                    err = L.T("Verbindung getrennt");
                 }
                 catch (AuthException e) { authFailed = true; err = e.Message; }
                 catch (Exception e) { err = e.GetBaseException().Message; }
@@ -185,8 +185,8 @@ namespace HaTaskbar
                     await Receive(s).ConfigureAwait(false);  // auth_required
                     await s.Send(new Dict { { "type", "auth" }, { "access_token", token } }, null, false).ConfigureAwait(false);
                     Dict r = await Receive(s).ConfigureAwait(false);
-                    if (r == null) throw new IOException("Verbindung getrennt");
-                    if ((string)r["type"] == "auth_invalid") throw new AuthException("Anmeldung abgelehnt – bitte neu anmelden.");
+                    if (r == null) throw new IOException(L.T("Verbindung getrennt"));
+                    if ((string)r["type"] == "auth_invalid") throw new AuthException(L.T("Anmeldung abgelehnt – bitte neu anmelden."));
 
                     if (ids.Length > 0)  // leere Liste hiesse fuer HA: alle Entitaeten
                         await s.Send(new Dict { { "type", "subscribe_entities" }, { "entity_ids", ids } }, null, true).ConfigureAwait(false);
@@ -206,7 +206,7 @@ namespace HaTaskbar
                 finally
                 {
                     linked.Cancel();
-                    foreach (var p in s.Pending.Values) p.TrySetException(new IOException("Verbindung getrennt"));
+                    foreach (var p in s.Pending.Values) p.TrySetException(new IOException(L.T("Verbindung getrennt")));
                     s.Ws.Dispose();
                 }
             }
@@ -300,7 +300,7 @@ namespace HaTaskbar
         Session Need()
         {
             Session s = session;
-            if (s == null) throw new InvalidOperationException("Keine Verbindung zu Home Assistant.");
+            if (s == null) throw new InvalidOperationException(L.T("Keine Verbindung zu Home Assistant."));
             return s;
         }
 
@@ -354,7 +354,7 @@ namespace HaTaskbar
         {
             EntityState s = Get(entity);
             string path = s == null ? null : s.A("entity_picture");
-            if (path == null || !path.StartsWith("/api/", StringComparison.Ordinal)) throw new InvalidOperationException("Kein Bild");
+            if (path == null || !path.StartsWith("/api/", StringComparison.Ordinal)) throw new InvalidOperationException(L.T("Kein Bild"));
             return Http.GetByteArrayAsync(baseUrl + path);
         }
 
@@ -363,6 +363,19 @@ namespace HaTaskbar
         {
             var r = (Dict)await Call(new Dict { { "type", "camera/stream" }, { "entity_id", entity } }).ConfigureAwait(false);
             return baseUrl + (string)r["url"];
+        }
+
+        public static async Task<Dict> GetJson(string url)
+        {
+            using (var m = new HttpRequestMessage(HttpMethod.Get, url))
+            {
+                m.Headers.UserAgent.ParseAdd("HATaskleiste");  // GitHub verlangt einen Namen
+                using (HttpResponseMessage r = await Http.SendAsync(m).ConfigureAwait(false))
+                {
+                    r.EnsureSuccessStatusCode();
+                    return Json().Deserialize<Dict>(await r.Content.ReadAsStringAsync().ConfigureAwait(false));
+                }
+            }
         }
 
         public static async Task<Dict> PostJson(string url, Dict body, string token)
@@ -413,7 +426,7 @@ namespace HaTaskbar
             using (HttpResponseMessage r = await Http.PostAsync(url + "/auth/token", new FormUrlEncodedContent(form), ct).ConfigureAwait(false))
             {
                 int code = (int)r.StatusCode;
-                if (code == 400 || code == 401 || code == 403) throw new AuthException("Anmeldung abgelaufen oder widerrufen – bitte neu anmelden.");
+                if (code == 400 || code == 401 || code == 403) throw new AuthException(L.T("Anmeldung abgelaufen oder widerrufen – bitte neu anmelden."));
                 r.EnsureSuccessStatusCode();
                 return Json().Deserialize<Dict>(await r.Content.ReadAsStringAsync().ConfigureAwait(false));
             }

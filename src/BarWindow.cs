@@ -130,9 +130,9 @@ namespace HaTaskbar
             // Der Hinweis springt ein, wenn sonst nichts zu sehen und damit nichts anklickbar waere.
             updaters.Add(delegate
             {
-                hintText.Text = client.Status == Link.NoLogin ? "Anmelden …"
-                    : cfg.Items.Count == 0 ? "Werte wählen …"
-                    : client.Status == Link.Online && row.Children.Count > 1 ? "Alles in Ordnung" : "Öffnen";
+                hintText.Text = client.Status == Link.NoLogin ? L.T("Anmelden …")
+                    : cfg.Items.Count == 0 ? L.T("Werte wählen …")
+                    : client.Status == Link.Online && row.Children.Count > 1 ? L.T("Alles in Ordnung") : L.T("Öffnen");
                 hint.Tag = !row.Children.Cast<FrameworkElement>().Any(e => e != hint && (e.Tag as bool?) == true);
             });
             Backdrop();
@@ -145,8 +145,8 @@ namespace HaTaskbar
             var c = App.Me.Client;
             row.Opacity = c.Status == Link.Online || c.Status == Link.NoLogin ? 1 : 0.45;  // veraltete Werte blass
             ToolTip = c.Status == Link.Online ? null
-                : c.Status == Link.Connecting ? "Verbinde mit Home Assistant …"
-                : c.Status == Link.Offline ? "Home Assistant nicht erreichbar: " + c.Error : c.Error;
+                : c.Status == Link.Connecting ? L.T("Verbinde mit Home Assistant …")
+                : c.Status == Link.Offline ? L.T("Home Assistant nicht erreichbar: ") + c.Error : c.Error;
             Place();
         }
 
@@ -272,26 +272,26 @@ namespace HaTaskbar
             string d = k.Entity.Split('.')[0], err = null;
             try { await App.Me.Client.CallService(d, HaClient.Trigger(d), k.Entity, null); }
             catch (Exception e) { err = e.Message; }
-            if (err != null) App.Me.Notifier.Show(k.Name ?? k.Entity, "Nicht ausgeführt: " + err);
+            if (err != null) App.Me.Notifier.Show(k.Name ?? k.Entity, L.T("Nicht ausgeführt: ") + err);
         }
 
         void Menu()
         {
             if (flyout != null) flyout.Close();
             var m = new ContextMenu();
-            if (App.Me.Cfg.Click == "ha" && App.Me.Cfg.Items.Count > 0) Add(m, "Werte anzeigen", false, Panel);
-            Add(m, "Home Assistant öffnen", false, App.Me.OpenHa);
-            Add(m, "Einstellungen …", false, App.Me.OpenSettings);
+            if (App.Me.Cfg.Click == "ha" && App.Me.Cfg.Items.Count > 0) Add(m, L.T("Werte anzeigen"), false, Panel);
+            Add(m, L.T("Home Assistant öffnen"), false, App.Me.OpenHa);
+            Add(m, L.T("Einstellungen …"), false, App.Me.OpenSettings);
             m.Items.Add(new Separator());
-            Add(m, "Rechts anzeigen", App.Me.Cfg.Side == "right", delegate
+            Add(m, L.T("Rechts anzeigen"), App.Me.Cfg.Side == "right", delegate
             {
                 App.Me.Cfg.Side = App.Me.Cfg.Side == "right" ? "left" : "right";
                 App.Me.Cfg.Save();
                 Place();
             });
-            Add(m, "Mit Windows starten", App.Autostart, delegate { App.Autostart = !App.Autostart; });
+            Add(m, L.T("Mit Windows starten"), App.Autostart, delegate { App.Autostart = !App.Autostart; });
             m.Items.Add(new Separator());
-            Add(m, "Beenden", false, App.Me.Shutdown);
+            Add(m, L.T("Beenden"), false, App.Me.Shutdown);
             Native.SetForegroundWindow(hwnd);  // sonst schliesst das Menue nicht beim Klick daneben
             m.PlacementTarget = this;
             m.Placement = PlacementMode.Top;
