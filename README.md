@@ -8,7 +8,9 @@ Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste und steuert Lic
 
 | Aufklappfenster | Kamera und Alarm |
 |---|---|
-| ![Aufklappfenster mit Kurven, Heizung, Lichtfarbe, Rollladen, Radio und Schloss](bilder/aufklappfenster.png) | ![Kamerabild](bilder/kamera.png)<br><br>![Alarm bei hohem CO₂-Wert](bilder/alarm.png) |
+| ![Aufklappfenster mit Gruppen, Kurven, Heizung, Lichtfarbe, Rollladen, Radio und Schloss](bilder/aufklappfenster.png) | ![Kamerabild](bilder/kamera.png)<br><br>![Alarm bei hohem CO₂-Wert](bilder/alarm.png) |
+
+![Schnellsuche nach „küche“](bilder/suche.png)
 
 ![Große Verlaufskurve](bilder/kurve.png)
 
@@ -30,17 +32,19 @@ Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („De
 1. `HATaskleiste.exe` starten. Beim ersten Mal öffnen sich die Einstellungen.
 2. **Im Browser anmelden** klicken und dich auf der Home-Assistant-Seite anmelden. Alternativ ein langlebiges Zugriffstoken einfügen (HA-Profil → Sicherheit).
 3. Rechtsklick auf die Anzeige → **Mit Windows starten**.
+4. Für den Laptop unterwegs, falls dein Home Assistant von außen erreichbar ist: unter **Verbindung → Unterwegs** die zweite Adresse eintragen, zum Beispiel die von Nabu Casa, und **Übernehmen** klicken.
 
 ## Bedienen
 
 | Aktion | Wirkung |
 |---|---|
-| Linksklick | Aufklappfenster mit allen Werten und Schaltern |
-| Rechtsklick | Einstellungen, linke/rechte Seite, Autostart, Beenden |
+| Linksklick | Aufklappfenster mit allen Werten und Schaltern. Je Wert einstellbar: Gerät direkt schalten |
+| Rechtsklick | Einstellungen, Schnellsuche, linke/rechte Seite, Autostart, Beenden |
 | Strg+Alt+H | Aufklappfenster auf und zu (änderbar unter **Tasten**) |
+| Strg+Alt+S | Schnellsuche (änderbar unter **Tasten**) |
 | EXE nochmals starten | Öffnet die Einstellungen |
 
-- Lichter, Steckdosen, Helfer-Schalter und Ventilatoren bekommen im Aufklappfenster einen Schalter, Szenen, Skripte und Taster einen Knopf. Dimmbare Lichter haben zusätzlich einen Regler, farbige auch einen Farbpunkt (Klick öffnet Schnellfarben, Farbe, Sättigung und Weißton), Heizungen − und + für die Solltemperatur. Messwerte zeigen eine Verlaufskurve.
+- Lichter, Steckdosen, Helfer-Schalter und Ventilatoren bekommen im Aufklappfenster einen Schalter, Szenen, Skripte und Taster einen Knopf. Dimmbare Lichter haben zusätzlich einen Regler, farbige auch einen Farbpunkt (Klick öffnet Schnellfarben, Farbe, Sättigung und Weißton), Heizungen − und + für die Solltemperatur. Unter dem Namen einer Heizung oder eines Ventilators steht die Betriebsart oder das Programm, ein Klick darauf öffnet die Auswahl (zum Beispiel Heizen, Automatik, Aus). Ventilatoren mit Stufen haben einen Regler. Messwerte zeigen eine Verlaufskurve.
 - **Weitere Geräte** im Aufklappfenster. Es erscheinen nur Knöpfe, die das Gerät auch kann:
 
   | Gerät | Bedienung |
@@ -51,12 +55,17 @@ Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („De
   | Saugroboter | Starten, Pause, zur Ladestation |
   | Auswahllisten | Liste zum Auswählen |
   | Zahlenfelder | Regler, bei großen Bereichen ein Eingabefeld (mit Enter übernehmen) |
+- **Gruppen**: Überschriften im Aufklappfenster, die sich mit einem Klick auf- und zuklappen. Die Gruppe eines Werts wählst du unter **Werte → Mehr → Gruppe**. Umbenennen, ordnen und auflösen geht unter **Aufklappfenster → Gruppen**, dort übernimmt **Räume übernehmen** auch die Räume aus Home Assistant. Steckt in einer zugeklappten Gruppe eine Warnung, steht sie neben der Überschrift.
+- **Schnellsuche**: Strg+Alt+S, Namen oder Raum tippen, Enter. Sie findet alle Geräte aus Home Assistant, auch solche, die nicht in deiner Liste stehen. Rechts steht, was Enter tut. Was sich nicht schalten lässt, öffnet sich im Browser. Benutzt schon ein anderes Programm diese Tasten, wähle unter **Tasten** andere.
+- **Klick in der Leiste schaltet** (anfangs aus): unter **Werte → Mehr** für Lichter, Schalter, Ventilatoren, Szenen, Rollläden, Schlösser, Musik und Saugroboter. Werte ohne diese Option öffnen weiter das Aufklappfenster.
+- **Rückfrage**: Schlösser öffnen, Garagentore, Tore und Türen öffnen sowie Knöpfe für Neustart und Update brauchen in Leiste und Schnellsuche eine zweite Bestätigung. Ein Doppelklick zählt nicht.
+- **Zwei Adressen**: Die App nimmt zu Hause die erste und sonst die zweite und wechselt selbst, zurück nach Hause binnen etwa einer Minute. Vor dem Anmelden prüft sie ohne Zugangsdaten, ob dort überhaupt ein Home Assistant antwortet. Das ist kein Echtheitsnachweis, den gibt nur https. Nutze für unterwegs deshalb https oder ein VPN.
 - **Kameras**: Im Aufklappfenster mit der Maus über die Zeile fahren zeigt das Bild, ein Klick hält es offen, bis du es mit ✕ schließt. Unter **Aufklappfenster → Kamerabild erneuern** wählst du zwischen Live und einem festen Abstand. Live zeigt echtes Video ohne Ton. Der Start dauert je nach Kamera einige Sekunden, bis dahin stehen einzelne Bilder da; das Video liegt rund 3 bis 4 Sekunden zurück. Kameras ohne Video zeigen Einzelbilder, so schnell sie kommen. Ein offenes Bild lässt sich verschieben und am Rand größer oder kleiner ziehen; Größe und Platz werden gemerkt. Regler, Vorschau und Zurücksetzen stehen unter **Aufklappfenster**. Unter **Werte → Mehr → Einblenden bei** lässt sich ein Auslöser wählen (Klingel, Bewegung), der das Bild von selbst zeigt. Solange die Maus darauf steht, bleibt es stehen.
 - **Große Kurve**: Im Aufklappfenster mit der Maus über einen Messwert fahren zeigt den Verlauf groß, mit Uhrzeiten sowie tiefstem und höchstem Wert. Steht die Maus auf der kleinen Kurve, zeigt die große Wert und Uhrzeit genau dieser Stelle. Größe oder Aus unter **Aufklappfenster → Große Kurve**, die Wartezeit unter **Große Kurve öffnen nach**, der Zeitraum unter **Verlaufskurven**. Werte mit ausgeschalteter Kurve haben auch keine große.
 - **Kurvenfarbe**: für alle unter **Aufklappfenster → Farbe der Kurven**, einzeln unter **Werte → Mehr → Kurvenfarbe**.
 - **Warnung und Alarm**: Unter **Werte → Mehr** hat jeder Wert zwei Stufen, beide freiwillig. Beispiel CO₂: **Warnen ab** 1000, **Alarm ab** 1500. Ein Alarm hat eine eigene Farbe, einen Ton, erscheint auch bei Vollbild und bleibt bis zum Anklicken stehen. Farbe, Ton und Dauer stehen unter **Verhalten**. Besteht ein Alarm schon beim Start der App, wird er gemeldet, eine Warnung nicht.
 - **Warnfarbe**: für alle unter **Verhalten → Warnfarbe**, einzeln unter **Werte → Mehr → Warnfarbe**. Sie gilt in der Leiste, im Aufklappfenster und für Hinweise.
-- **Sicherung**: speichert alle Einstellungen in einer Datei, ohne Zugangsdaten, und stellt sie wieder her. Anmeldung und PC-Meldung bleiben dabei unverändert. Der Stand vor dem Wiederherstellen liegt in `vor-wiederherstellung.json` neben der EXE.
+- **Sicherung**: speichert alle Einstellungen in einer Datei, ohne Zugangsdaten, und stellt sie wieder her. Anmeldung, PC-Meldung und, solange du angemeldet bist, die Adressen bleiben dabei unverändert. Der Stand vor dem Wiederherstellen liegt in `vor-wiederherstellung.json` neben der EXE.
 - **Wechselnde Werte**: Werte mit dieser Option (unter **Mehr**) teilen sich einen Platz in der Leiste. Mit der Maus darauf bleibt der Wechsel stehen.
 - **PC** (anfangs aus): meldet diesen PC als Gerät an Home Assistant. Immer dabei sind Aktiv, Gesperrt, Akku und Lädt. Dazu wählbar: Auslastung, freier Speicherplatz, Netzwerk, Mikrofon und Kamera in Benutzung, Bildschirm und Vollbild, Lautstärke, letzter Neustart und „Neustart nötig“, aktives Programm (nur der Name, anfangs aus). Messwerte kommen im eingestellten Abstand, alles andere binnen Sekunden. Abgewählte Sensoren werden in Home Assistant deaktiviert. Löschst du das Gerät dort, schaltet sich die Meldung ab.
 - Passt nicht alles in die freie Stelle der Taskleiste, fallen Werte von hinten weg. Die Reihenfolge in den Einstellungen ist also die Wichtigkeit.
@@ -143,7 +152,7 @@ data:
 - Kurven kommen aus der Langzeitstatistik, ohne Statistik aus dem Verlauf. Die PC-Meldung nutzt die Schnittstelle der Handy-App (`mobile_app`). Nachrichten kommen über die bestehende WebSocket-Verbindung, nicht über einen Dienst im Internet.
 - `config.json` liegt neben der EXE. Die Anmeldung darin ist mit deinem Windows-Konto verschlüsselt (DPAPI) und auf anderen PCs unbrauchbar. Widerrufen: HA-Profil → Sicherheit.
 
-- Die deutschen Texte stehen im Code, die englischen in `src/English.cs`. Fehlt dort einer, erscheint er auf Deutsch.
+- Die deutschen Texte stehen im Code, die englischen in `src/English.cs`. Fehlt dort einer, erscheint er auf Deutsch. `py test\uebersetzung.py` nennt die fehlenden.
 
 ## Selbst bauen
 

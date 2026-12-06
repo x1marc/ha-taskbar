@@ -29,6 +29,9 @@ namespace HaTaskbar
         readonly HashSet<Border> rotating = new HashSet<Border>();  // teilen sich einen Platz
         int turn;
         DateTime turned = DateTime.UtcNow;
+        readonly Ask ask = new Ask();
+        readonly DispatcherTimer lapse = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Ask.Seconds + 0.1) };
+        DateTime tapped;
 
         public BarWindow()
         {
@@ -58,7 +61,8 @@ namespace HaTaskbar
                 t.Tick += delegate { Tick(); };
                 t.Start();
                 // Beim Beenden abmelden: eine spaete Meldung traefe auf ein geschlossenes Fenster
-                Closed += delegate { gone = true; t.Stop(); Native.UnhookWinEvent(events); };
+                lapse.Tick += delegate { lapse.Stop(); Refresh(); };
+                Closed += delegate { gone = true; t.Stop(); lapse.Stop(); Native.UnhookWinEvent(events); };
                 Rebuild();
             };
         }
@@ -108,6 +112,27 @@ namespace HaTaskbar
                 inner.Children.Add(text);
                 var cell = new Border { Child = inner, Padding = new Thickness(gap, 0, gap, 0), BorderThickness = new Thickness(cfg.Separators ? 1 : 0, 0, 0, 0) };
                 if (cfg.HideLabels) cell.ToolTip = name;
+                EntityState before = null;  // geklickt, Home Assistant hat die Aenderung noch nicht gemeldet
+                bool tap = i.Tap && Deed.Possible(i.Entity);
+                if (tap)
+                {
+                    cell.Background = Brushes.Transparent;
+                    cell.MouseEnter += delegate { if (Now(i) != null) cell.SetResourceReference(Border.BackgroundProperty, "Hover"); };
+                    cell.MouseLeave += delegate { cell.Background = Brushes.Transparent; };
+                    cell.MouseLeftButtonUp += delegate(object o, System.Windows.Input.MouseButtonEventArgs e)
+                    {
+                        Deed d = Now(i);
+                        if (d == null) return;  // gerade nichts zu schalten: wie sonst das Fenster oeffnen
+                        e.Handled = true;
+                        if (before != null) return;
+                        if (d.Question != null ? !ask.Confirmed(i.Entity) : DateTime.UtcNow - tapped < TimeSpan.FromMilliseconds(600)) { lapse.Stop(); lapse.Start(); Refresh(); return; }
+                        tapped = DateTime.UtcNow;
+                        if (!Once(i)) before = client.Get(i.Entity);
+                        d.Run(i.Entity, name);
+                        lapse.Stop(); lapse.Start();
+                        Refresh();
+                    };
+                }
                 row.Children.Add(cell);
                 if (i.Rotate) rotating.Add(cell);
                 updaters.Add(delegate
@@ -115,6 +140,15 @@ namespace HaTaskbar
                     EntityState s = client.Get(i.Entity);
                     string brush = Format.Brush(i, s);
                     val.Text = Format.Value(i, s);
+                    if (tap)
+                    {
+                        if (before != null && (s != before || DateTime.UtcNow - tapped > TimeSpan.FromSeconds(Ask.Seconds))) before = null;
+                        inner.Opacity = before == null ? 1 : 0.5;
+                        Deed d = Now(i);
+                        cell.ToolTip = d == null ? (cfg.HideLabels ? name : null) : name + ": " + d.Text;
+                        if (d != null && d.Question != null && ask.Open(i.Entity)) { val.Text = L.T("Wirklich?"); brush = Format.LevelColor(null, 1); }
+                        else if (Once(i)) val.Text = s == null || s.State == "unavailable" ? "–" : "Start";
+                    }
                     ColorChoice.Apply(val, TextBlock.ForegroundProperty, brush);
                     ColorChoice.Apply(icon, TextBlock.ForegroundProperty, brush);
                     cell.Tag = client.Status != Link.NoLogin && (!i.OnlyWarn || Format.Level(i, s) > 0);
@@ -247,6 +281,15 @@ namespace HaTaskbar
             Left = right ? gap.Value / scale - w - 4 : gap.Key / scale + 4;
         }
 
+        static Deed Now(Item i) { return App.Me.Client.Status == Link.Online ? Deed.For(i.Entity, App.Me.Client.Get(i.Entity)) : null; }
+
+        // Szenen und Taster haben keinen Zustand, nur den Zeitpunkt des letzten Ausloesens
+        static bool Once(Item i)
+        {
+            string d = i.Entity.Split('.')[0];
+            return d == "scene" || d == "button" || d == "input_button" || d == "script";
+        }
+
         void Click()
         {
             if (App.Me.Cfg.Click == "ha" && !Empty) App.Me.OpenHa();
@@ -268,6 +311,7 @@ namespace HaTaskbar
         async void RunKey(Hotkey k)
         {
             if (k.Action == "ha") { App.Me.OpenHa(); return; }
+            if (k.Action == "search") { App.Me.OpenSearch(); return; }
             if (k.Action != "entity") { Panel(); return; }
             string d = k.Entity.Split('.')[0], err = null;
             try { await App.Me.Client.CallService(d, HaClient.Trigger(d), k.Entity, null); }
@@ -280,6 +324,7 @@ namespace HaTaskbar
             if (flyout != null) flyout.Close();
             var m = new ContextMenu();
             if (App.Me.Cfg.Click == "ha" && App.Me.Cfg.Items.Count > 0) Add(m, L.T("Werte anzeigen"), false, Panel);
+            if (!Empty) Add(m, L.T("Schnellsuche …"), false, App.Me.OpenSearch);
             Add(m, L.T("Home Assistant öffnen"), false, App.Me.OpenHa);
             Add(m, L.T("Einstellungen …"), false, App.Me.OpenSettings);
             m.Items.Add(new Separator());

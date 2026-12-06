@@ -28,7 +28,7 @@ namespace HaTaskbar
         static readonly string[][] Durations = { new[] { "10", "10 Sekunden" }, new[] { "20", "20 Sekunden" }, new[] { "30", "30 Sekunden" }, new[] { "60", "1 Minute" } };
         static readonly string[][] Idles = { new[] { "1", "1 Minute" }, new[] { "5", "5 Minuten" }, new[] { "10", "10 Minuten" }, new[] { "15", "15 Minuten" }, new[] { "30", "30 Minuten" } };
         static readonly string[][] Intervals = { new[] { "30", "Alle 30 Sekunden" }, new[] { "60", "Jede Minute" }, new[] { "300", "Alle 5 Minuten" }, new[] { "900", "Alle 15 Minuten" } };
-        static readonly string[][] KeyActions = { new[] { "panel", "Aufklappfenster" }, new[] { "ha", "Home Assistant öffnen" }, new[] { "entity", "Schalten …" } };
+        static readonly string[][] KeyActions = { new[] { "panel", "Aufklappfenster" }, new[] { "search", "Schnellsuche" }, new[] { "ha", "Home Assistant öffnen" }, new[] { "entity", "Schalten …" } };
         static readonly string[] Switchable = { "light", "switch", "input_boolean", "fan", "scene", "script", "button", "input_button" };
         static readonly string[] TriggerDomains = { "binary_sensor", "event", "input_boolean", "input_button", "button" };
 
@@ -37,7 +37,10 @@ namespace HaTaskbar
         readonly TextBlock pcNote = App.Text("", 13, "Dim");
         readonly TextBlock updateNote = App.Text("", 13, "Dim");
         readonly Button updateButton = new Button();
-        readonly TextBox url = new TextBox();
+        readonly StackPanel groups = new StackPanel();
+        readonly TextBlock groupNote = App.Text("", 13, "Dim");
+        readonly TextBox url = new TextBox(), url2 = new TextBox();
+        readonly TextBlock awayNote = App.Text("", 13, "Dim");
         readonly PasswordBox token = new PasswordBox();
         readonly TextBlock status = App.Text("", 13, "Dim");
         readonly Button login = new Button { Content = L.T("Im Browser anmelden") };
@@ -98,6 +101,7 @@ namespace HaTaskbar
                 if (apply.IsEnabled) { apply.Stop(); App.Me.ItemsChanged(); }
             };
             BuildItems();
+            BuildGroups();
             BuildKeys();
             ShowPc();
             ShowUpdate();
@@ -193,7 +197,117 @@ namespace HaTaskbar
             p.Children.Add(Setting(L.T("Kamerabild erneuern"), L.T("Live zeigt echtes Video ohne Ton. Bis es startet und bei Kameras ohne Video siehst du einzelne Bilder."),
                 PickInt(Refreshes, cfg.CameraLive ? 0 : cfg.CameraRefresh, v => { cfg.CameraLive = v == 0; if (v > 0) cfg.CameraRefresh = v; })));
             p.Children.Add(Setting(L.T("Einblenden für"), L.T("Dauer, wenn Klingel oder Bewegung das Bild auslöst. Den Auslöser wählst du unter Werte → Mehr bei der Kamera."), PickInt(Durations, cfg.CameraSeconds, v => cfg.CameraSeconds = v)));
+            var rooms = new Button { Content = L.T("Räume übernehmen") };
+            rooms.Click += delegate { TakeRooms(rooms); };
+            p.Children.Add(Setting(L.T("Gruppen"), L.T("Überschriften zum Auf- und Zuklappen. Die Gruppe eines Werts wählst du unter Werte → Mehr. Oder übernimm für Werte ohne Gruppe den Raum aus Home Assistant."), rooms));
+            groupNote.Margin = new Thickness(0, 8, 0, 0);
+            groupNote.TextWrapping = TextWrapping.Wrap;
+            p.Children.Add(groupNote);
+            groups.Margin = new Thickness(0, 8, 0, 0);
+            p.Children.Add(groups);
             return p;
+        }
+
+        // ---------- Gruppen ----------
+
+        void BuildGroups()
+        {
+            groups.Children.Clear();
+            groupNote.Visibility = groupNote.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            for (int n = 0; n < cfg.Groups.Count; n++) groups.Children.Add(GroupRow(cfg.Groups[n], n));
+        }
+
+        UIElement GroupRow(Group g, int n)
+        {
+            var d = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var name = new TextBox { Text = g.Name, Width = 220 };
+            AutomationProperties.SetName(name, L.T("Name der Gruppe {0}", g.Name));
+            // Erst beim Verlassen: ein halb getippter Name koennte einer anderen Gruppe gleichen
+            Action rename = delegate
+            {
+                string to = name.Text.Trim();
+                if (to == "" || to == g.Name) { name.Text = g.Name; return; }
+                foreach (Item i in cfg.Items.Where(x => x.Group == g.Name)) i.Group = to;
+                if (cfg.Groups.Any(x => x.Name == to)) cfg.Groups.Remove(g);  // zusammenlegen
+                else g.Name = to;
+                GroupsChanged();
+            };
+            name.LostKeyboardFocus += delegate { Dispatcher.BeginInvoke(rename); };
+            name.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Enter) rename(); };
+            d.Children.Add(name);
+            AddRight(d, "✕", L.T("Gruppe auflösen, die Werte bleiben"), true, delegate
+            {
+                foreach (Item i in cfg.Items.Where(x => x.Group == g.Name)) i.Group = null;
+                cfg.Groups.Remove(g);
+                GroupsChanged();
+            });
+            AddRight(d, "↓", L.T("Nach unten"), n < cfg.Groups.Count - 1, delegate { cfg.Groups.Remove(g); cfg.Groups.Insert(n + 1, g); GroupsChanged(); });
+            AddRight(d, "↑", L.T("Nach oben"), n > 0, delegate { cfg.Groups.Remove(g); cfg.Groups.Insert(n - 1, g); GroupsChanged(); });
+            TextBlock who = App.Text(string.Join(", ", cfg.Items.Where(i => i.Group == g.Name).Select(i => i.Name ?? i.Entity)), 12, "Dim");
+            who.Margin = new Thickness(10, 0, 10, 0);
+            d.Children.Add(who);
+            return d;
+        }
+
+        void GroupsChanged()
+        {
+            BuildGroups();
+            BuildItems();
+            Later();
+        }
+
+        async void TakeRooms(Button b)
+        {
+            b.IsEnabled = false;
+            Dictionary<string, string> rooms = null;
+            try { rooms = await App.Me.Client.Rooms(); groupNote.Text = ""; }
+            catch (Exception e) { groupNote.Text = L.T("Nicht möglich: ") + e.Message; }
+            b.IsEnabled = true;
+            if (rooms == null) { BuildGroups(); return; }
+            int n = 0;
+            string room;
+            foreach (Item i in cfg.Items.Where(x => x.Group == null))
+                if (rooms.TryGetValue(i.Entity, out room)) { cfg.PutInto(i, room); n++; }
+            groupNote.Text = n == 0 ? L.T("Kein Wert ohne Gruppe hat in Home Assistant einen Raum.") : L.T("Werte mit neuer Gruppe: {0}", n);
+            GroupsChanged();
+        }
+
+        // Auswahl unter Werte → Mehr. "Neue Gruppe" macht aus der Liste ein Eingabefeld.
+        FrameworkElement GroupPick(Item i)
+        {
+            var c = new ComboBox();
+            c.Items.Add(L.T("Keine Gruppe"));
+            foreach (Group g in cfg.Groups) c.Items.Add(g.Name);
+            c.Items.Add(L.T("Neue Gruppe …"));
+            c.SelectedIndex = i.Group == null ? 0 : 1 + cfg.Groups.FindIndex(g => g.Name == i.Group);
+            KeepWheel(c);
+            AutomationProperties.SetName(c, L.T("Gruppe"));
+            var holder = new ContentControl { Content = c, Focusable = false };
+            c.SelectionChanged += delegate
+            {
+                if (c.SelectedIndex < c.Items.Count - 1)
+                {
+                    cfg.PutInto(i, c.SelectedIndex == 0 ? null : (string)c.SelectedItem);
+                    BuildGroups();
+                    Later();
+                    return;
+                }
+                var t = new TextBox { ToolTip = L.T("Name der neuen Gruppe, mit Enter übernehmen") };
+                AutomationProperties.SetName(t, L.T("Name der neuen Gruppe"));
+                bool done = false;
+                Action take = delegate
+                {
+                    if (done) return;
+                    done = true;
+                    if (t.Text.Trim() != "") cfg.PutInto(i, t.Text);
+                    GroupsChanged();
+                };
+                t.LostKeyboardFocus += delegate { Dispatcher.BeginInvoke(take); };
+                t.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Enter) take(); };
+                t.Loaded += delegate { t.Focus(); };
+                Dispatcher.BeginInvoke(new Action(delegate { holder.Content = t; }));  // die Liste klappt gerade noch zu
+            };
+            return holder;
         }
 
         // Das Kamerafenster wurde mit der Maus verstellt
@@ -387,6 +501,26 @@ namespace HaTaskbar
             tl.Children.Add(token);
             p.Children.Add(Labeled(L.T("Oder Token"), tl));
             AutomationProperties.SetName(token, L.T("Langlebiges Zugriffstoken"));
+
+            url2.Text = cfg.Url2 ?? "";
+            var take = new Button { Content = L.T("Übernehmen"), Margin = new Thickness(8, 0, 0, 0) };
+            AutomationProperties.SetName(take, L.T("Adresse für unterwegs übernehmen"));
+            take.Click += delegate { UseAway(); };
+            url2.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Enter) UseAway(); };
+            var al = new DockPanel();
+            DockPanel.SetDock(take, Dock.Right);
+            al.Children.Add(take);
+            al.Children.Add(url2);
+            var row = (FrameworkElement)Labeled(L.T("Unterwegs"), al);
+            row.Margin = new Thickness(0, 16, 0, 8);
+            AutomationProperties.SetName(url2, L.T("Adresse für unterwegs"));
+            p.Children.Add(row);
+            TextBlock hint = Wrap(L.T("Zweite Adresse, unter der dein Home Assistant von außerhalb erreichbar ist, z. B. https://…ui.nabu.casa. Zu Hause nimmt die App die erste, sonst diese, und wechselt selbst. Leer lassen, wenn du keine hast."));
+            hint.Margin = new Thickness(100, 0, 0, 8);
+            p.Children.Add(hint);
+            awayNote.TextWrapping = TextWrapping.Wrap;
+            awayNote.Margin = new Thickness(100, 0, 0, 0);
+            p.Children.Add(awayNote);
             return p;
         }
 
@@ -577,7 +711,9 @@ namespace HaTaskbar
             }));
             if (Format.IsCamera(i))
             {
+                Field(g, L.T("Gruppe"), GroupPick(i));
                 Field(g, L.T("Im Aufklappfenster"), Switch(!i.HidePanel, v => i.HidePanel = !v));
+                g.Children.Add(new Border());
                 Field(g, L.T("Einblenden bei"), Choose(L.T("Auslöser für das Kamerabild"), i.Trigger, TriggerDomains, (id, n) => { i.Trigger = id; }));
                 var none = new Button { Content = L.T("Kein Auslöser") };
                 none.Click += delegate { i.Trigger = null; BuildItems(); Later(); };
@@ -585,6 +721,15 @@ namespace HaTaskbar
                 return Frame(g);
             }
             Field(g, L.T("Farbe"), Pick(Format.Colors, i.Color, v => i.Color = v));
+            Field(g, L.T("Gruppe"), GroupPick(i));
+            Field(g, L.T("Im Aufklappfenster"), Switch(!i.HidePanel, v => i.HidePanel = !v));
+            if (Deed.Possible(i.Entity))
+            {
+                CheckBox tap = Switch(i.Tap, v => i.Tap = v);
+                tap.ToolTip = L.T("Ein Klick auf den Wert in der Taskleiste schaltet sofort. Schlösser und Tore fragen vor dem Öffnen nach.");
+                Field(g, L.T("Klick in der Leiste schaltet"), tap);
+                g.Children.Add(new Border());  // rechts frei, damit die Paare darunter nebeneinander bleiben
+            }
             Field(g, L.T("Anzeigen"), Pick(Attributes(i), i.Attribute, v => i.Attribute = v == "" ? null : v));
             Field(g, L.T("Nachkommastellen"), Pick(Digits, i.Decimals == null ? "" : i.Decimals.ToString(), v => i.Decimals = v == "" ? (int?)null : int.Parse(v)));
             TextBox unit = Input(i.Unit, 170, v => i.Unit = v);
@@ -602,7 +747,6 @@ namespace HaTaskbar
             Field(g, L.T("Hinweis bei Warnung"), Switch(i.Notify, v => i.Notify = v));
             Field(g, L.T("Hinweis bei Alarm"), Switch(!i.AlarmQuiet, v => i.AlarmQuiet = !v));
             Field(g, L.T("Leiste: nur bei Warnung oder Alarm"), Switch(i.OnlyWarn, v => i.OnlyWarn = v));
-            Field(g, L.T("Im Aufklappfenster"), Switch(!i.HidePanel, v => i.HidePanel = !v));
             Field(g, L.T("Im Wechsel zeigen"), Switch(i.Rotate, v => i.Rotate = v));
             Field(g, L.T("Verlaufskurve"), Switch(!i.HideChart, v => i.HideChart = !v));
             Field(g, L.T("Kurvenfarbe"), new ColorChoice(i.ChartColor, L.T("Wie eingestellt"), () => Format.ChartColor(i, false), v => { i.ChartColor = v; Later(); }));
@@ -790,7 +934,7 @@ namespace HaTaskbar
             if (loginCts != null) return;
             var c = App.Me.Client;
             logout.Visibility = cfg.Secret == null ? Visibility.Collapsed : Visibility.Visible;
-            string s = c.Status == Link.Online ? L.T("Verbunden")
+            string s = c.Status == Link.Online ? (cfg.Url2 == null ? L.T("Verbunden") : c.Address == cfg.Url ? L.T("Verbunden (zu Hause)") : L.T("Verbunden (unterwegs)"))
                 : c.Status == Link.Connecting ? L.T("Verbinde …")
                 : c.Status == Link.Offline ? L.T("Nicht erreichbar: ") + c.Error
                 : c.Error ?? L.T("Noch nicht angemeldet");
@@ -804,6 +948,29 @@ namespace HaTaskbar
             if (u == null) { status.Text = L.T("Diese Adresse ist ungültig. Beispiel: http://homeassistant.local:8123"); return false; }
             url.Text = u;
             return true;
+        }
+
+        // Erst auf Knopfdruck: an eine halb getippte Adresse darf die Anmeldung nicht gehen
+        async void UseAway()
+        {
+            string t = url2.Text.Trim(), u = null;
+            if (t != "")
+            {
+                u = Config.NormalizeUrl(t.Contains("://") ? t : "https://" + t);
+                if (u == null) { awayNote.Text = L.T("Diese Adresse ist ungültig. Beispiel: {0}", "https://example.duckdns.org"); return; }
+                if (u == cfg.Url) { awayNote.Text = L.T("Das ist dieselbe Adresse wie oben."); return; }
+            }
+            url2.Text = u ?? "";
+            awayNote.Text = u == null ? L.T("Gespeichert. Es gilt nur noch die erste Adresse.") : L.T("Prüfe …");
+            cfg.Url2 = u;
+            lastStatus = null;
+            App.Me.Connect();
+            cfg.Save();
+            if (u == null) return;
+            bool ok = await HaClient.Answers(u);
+            if (cfg.Url2 != u) return;
+            awayNote.Text = (ok ? L.T("Gespeichert, Home Assistant antwortet dort.") : L.T("Gespeichert. Von hier aus antwortet dort kein Home Assistant. Im eigenen Netz ist das bei manchen Routern normal, probiere es unterwegs aus."))
+                + (u.StartsWith("http://", StringComparison.Ordinal) ? L.T(" Achtung: Ohne https geht deine Anmeldung unverschlüsselt über die Leitung. Das ist nur über ein VPN in Ordnung.") : "");
         }
 
         // Adresse und Zugangsdaten werden nur gemeinsam gespeichert: ein Token geht nie an eine andere Adresse.
@@ -843,12 +1010,12 @@ namespace HaTaskbar
 
         async void DoLogout()
         {
-            string old = cfg.GetSecret(), u = cfg.Url, note = L.T("Abgemeldet");
+            string old = cfg.GetSecret(), u = cfg.Url, via = App.Me.Client.Address, note = L.T("Abgemeldet");
             SaveLogin(u, null);
             // Selbst eingefuegte Token gehoeren dem Benutzer und bleiben in Home Assistant bestehen
             if (old != null && old.StartsWith("refresh:", StringComparison.Ordinal))
             {
-                try { await HaClient.Revoke(u, old.Substring(8)); }
+                try { await HaClient.Revoke(via, old.Substring(8)); }
                 catch (Exception) { note = L.T("Hier abgemeldet. Home Assistant war nicht erreichbar, der Zugang steht dort noch im Profil unter Sicherheit."); }
             }
             if (cfg.Secret == null) status.Text = note;

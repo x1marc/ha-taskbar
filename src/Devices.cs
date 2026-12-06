@@ -11,11 +11,10 @@ namespace HaTaskbar
 {
     using Dict = Dictionary<string, object>;
 
-    // Bedienelemente fuer Rolllaeden, Medien, Schloesser, Saugroboter, Auswahllisten und Zahlenfelder.
-    // Was ein Geraet kann, steht als Bitfeld im Attribut supported_features.
+    // Bedienelemente fuer Rolllaeden, Medien, Schloesser, Saugroboter, Ventilatoren, Auswahllisten und Zahlenfelder
     public partial class Flyout
     {
-        static bool Can(EntityState s, int feature) { return s != null && ((int)(s.N("supported_features") ?? 0) & feature) != 0; }
+        static bool Can(EntityState s, int feature) { return s != null && s.Can(feature); }
 
         static void ShowIf(UIElement e, bool on) { e.Visibility = on ? Visibility.Visible : Visibility.Collapsed; }
 
@@ -111,6 +110,80 @@ namespace HaTaskbar
                 int pct = (int)Math.Round(v);
                 if (pct == 0) Call("light", "turn_off", i.Entity, null);
                 else Call("light", "turn_on", i.Entity, new Dict { { "brightness_pct", pct } });
+            });
+        }
+
+        // ---------- Betriebsart und Ventilator ----------
+
+        // Uebliche Betriebsarten und Stufen. Andere stehen da, wie sie das Geraet nennt.
+        static readonly Dictionary<string, string> Modes = new Dictionary<string, string> {
+            { "off", "Aus" }, { "heat", "Heizen" }, { "cool", "Kühlen" }, { "heat_cool", "Heizen und Kühlen" }, { "auto", "Automatik" }, { "dry", "Entfeuchten" }, { "fan_only", "Lüften" },
+            { "low", "Niedrig" }, { "medium", "Mittel" }, { "high", "Hoch" }, { "sleep", "Schlafen" }, { "eco", "Eco" }, { "none", "Keine" } };
+
+        static string ModeName(string raw)
+        {
+            string de;
+            if (raw == null) return "";
+            if (Modes.TryGetValue(raw.ToLowerInvariant(), out de)) return L.T(de);
+            return raw.Length == 0 ? raw : char.ToUpper(raw[0]) + raw.Substring(1).Replace('_', ' ');
+        }
+
+        // Kleine Zeile unter dem Namen. Ein Klick zeigt die Auswahl.
+        FrameworkElement ModeLine(Item i, string label, string list, Func<EntityState, string> current, Action<string> set)
+        {
+            TextBlock text = App.Text("", 12, "Dim");
+            TextBlock arrow = App.IconText("\uE70D", 8, "Dim");
+            arrow.Margin = new Thickness(5, 1, 0, 0);
+            var b = new Button { Content = Side(text, arrow), Padding = new Thickness(4, 0, 4, 1), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = label };
+            b.SetResourceReference(StyleProperty, "Quiet");
+            b.Click += delegate
+            {
+                EntityState s = State(i);
+                var m = new ContextMenu { PlacementTarget = b, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+                foreach (string o in Format.Texts(s, list))
+                {
+                    string mode = o;
+                    var x = new MenuItem { Header = ModeName(mode).Replace("_", "__"), IsChecked = mode == current(s) };  // "_" waere sonst eine Zugriffstaste
+                    x.Click += delegate { set(mode); };
+                    m.Items.Add(x);
+                }
+                m.IsOpen = true;
+            };
+            updaters.Add(delegate
+            {
+                EntityState s = State(i);
+                ShowIf(b, Format.Texts(s, list).Length > 1);
+                b.IsEnabled = Usable(s);
+                text.Text = s == null ? "" : ModeName(current(s));
+                if (text.Text == "") text.Text = label;
+                AutomationProperties.SetName(b, label + " " + (i.Name ?? i.Entity) + ": " + text.Text);
+            });
+            return b;
+        }
+
+        static double StepOf(EntityState s)
+        {
+            double step = s == null ? 1 : s.N("percentage_step") ?? 1;
+            return step > 0 && step <= 100 ? step : 1;
+        }
+
+        // Stufen in Prozent. Ein Geraet mit drei Stufen rastet dreimal ein.
+        FrameworkElement FanSpeed(Item i)
+        {
+            return Knob(i, L.T("Stufe"), s => Can(s, 1), s => s.State != "on" ? (double?)null : s.N("percentage"), v =>
+            {
+                // Abrunden wie Home Assistant: 67 hiesse bei drei Stufen schon die dritte, die zweite ist 66
+                double step = StepOf(State(i));
+                int pct = (int)Math.Floor(Math.Round(v / step) * step + 1e-6);
+                if (pct == 0) Call("fan", "turn_off", i.Entity, null);
+                else Call("fan", "set_percentage", i.Entity, new Dict { { "percentage", pct } });
+            }, (x, s) =>
+            {
+                x.TickFrequency = StepOf(s);
+                x.IsSnapToTickEnabled = true;
+                x.SmallChange = x.TickFrequency;
+                x.LargeChange = Math.Max(10, x.TickFrequency);
+                x.ToolTip = L.T("Stufe") + ": " + Math.Round(x.Value) + " %";
             });
         }
 
@@ -267,7 +340,7 @@ namespace HaTaskbar
                 if (!reset && s != null && s == shown) return;  // wie beim Schalter: nicht zurueckspringen
                 shown = s;
                 updating = true;
-                string[] now = Format.Options(s);
+                string[] now = Format.Texts(s, "options");
                 if (!now.SequenceEqual(options))
                 {
                     options = now;

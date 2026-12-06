@@ -8,7 +8,9 @@ Shows live Home Assistant values in the Windows 11 taskbar and controls lights, 
 
 | Panel | Camera and alarm |
 |---|---|
-| ![Panel with charts, heating, light color, blinds, radio and lock](bilder/en/panel.png) | ![Camera image](bilder/en/camera.png)<br><br>![Alarm for a high CO₂ value](bilder/en/alarm.png) |
+| ![Panel with groups, charts, heating, light color, blinds, radio and lock](bilder/en/panel.png) | ![Camera image](bilder/en/camera.png)<br><br>![Alarm for a high CO₂ value](bilder/en/alarm.png) |
+
+![Quick search for "kitchen"](bilder/en/search.png)
 
 ![Large history chart](bilder/en/chart.png)
 
@@ -30,6 +32,7 @@ The EXE is not signed, so Windows may warn you on first start ("Windows protecte
 1. Start `HATaskleiste.exe`. The settings open the first time.
 2. Click **Sign in with the browser** and sign in on your Home Assistant page. Or paste a long-lived access token (HA profile → Security).
 3. Right-click the display → **Start with Windows**.
+4. For a laptop on the road, if your Home Assistant can be reached from outside: enter the second address under **Connection → When away**, for example the one from Nabu Casa, and click **Apply**.
 
 The app starts in German if Windows is in German, otherwise in English. You can change it under **Behavior → Language**.
 
@@ -37,9 +40,10 @@ The app starts in German if Windows is in German, otherwise in English. You can 
 
 | Action | Effect |
 |---|---|
-| Left-click | Panel with all values and controls |
-| Right-click | Settings, left/right side, autostart, quit |
+| Left-click | Panel with all values and controls. Can be set per value: switch the device directly |
+| Right-click | Settings, quick search, left/right side, autostart, quit |
 | Ctrl+Alt+H | Opens and closes the panel (can be changed under **Hotkeys**) |
+| Ctrl+Alt+S | Quick search (can be changed under **Hotkeys**) |
 | Start the EXE again | Opens the settings |
 
 What you can control in the panel. Only buttons the device supports are shown:
@@ -47,9 +51,10 @@ What you can control in the panel. Only buttons the device supports are shown:
 | Device | Controls |
 |---|---|
 | Lights | Switch, brightness, color, saturation and white tone |
-| Switches, helpers, fans | Switch |
+| Switches, helpers | Switch |
+| Fans | Switch, speed, preset |
 | Scenes, scripts, buttons | Button |
-| Heating | − and + for the target temperature |
+| Heating | − and + for the target temperature, mode (for example heat, auto, off) |
 | Blinds, garage doors, awnings | Open, stop, close, position slider |
 | Music and TV | On/off, pause, next track, volume, current title |
 | Locks | Lock with one click. Unlocking asks first and needs a second click. The app has no field for a code. If your lock needs one, store it in Home Assistant as the default code. |
@@ -58,11 +63,16 @@ What you can control in the panel. Only buttons the device supports are shown:
 | Number fields | Slider, or an input box for large ranges (press Enter to apply) |
 | Cameras | Hover for the image, click to keep it open |
 
+- **Groups**: Headings in the panel that expand and collapse with a click. Choose the group of a value under **Values → More → Group**. Rename, sort and remove groups under **Panel → Groups**, where **Use areas** also takes over the areas from Home Assistant. If a collapsed group contains a warning, it is shown next to the heading.
+- **Quick search**: Ctrl+Alt+S, type a name or area, press Enter. It finds every device in Home Assistant, including those not in your list. The right side shows what Enter will do. Anything that cannot be switched opens in the browser. If another program already uses these keys, pick others under **Hotkeys**.
+- **Click in the taskbar switches** (off by default): under **Values → More** for lights, switches, fans, scenes, blinds, locks, music and vacuums. Values without this option still open the panel.
+- **Confirmation**: In the taskbar and the quick search, unlocking, opening garage doors, gates and doors, and buttons for restart or update need a second confirmation. A double-click does not count.
+- **Two addresses**: The app uses the first one at home and the second one elsewhere, and switches by itself, back home within about a minute. Before signing in it checks, without credentials, whether a Home Assistant responds there at all. That does not prove it is yours, only https does. So use https or a VPN when away.
 - **Cameras**: Choose between live video and a fixed interval under **Panel → Refresh camera image**. Live video has no sound, takes a few seconds to start and runs about 3 to 4 seconds behind. You can move an open image and resize it by its edge. Under **Values → More → Pop up on** you can pick a trigger (doorbell, motion) that shows the image by itself.
 - **Large chart**: Hover over a reading to see its history with times and the lowest and highest value. Move along the small chart to read value and time at any point. Size, delay, time range and colors are under **Panel**.
 - **Warning and alarm**: Under **Values → More** every value has two optional levels. Example for CO₂: **Warn from** 1000, **Alarm from** 1500. An alarm has its own color and sound, also appears in full screen and stays until you click it. Notices appear at most every 10 minutes per value and level.
 - **More options per value** under **Values → More**: icon, color, attribute instead of state, decimals, unit, show only on warning or alarm, hide in the panel, rotate several values in one place.
-- **Backup**: Saves all settings in one file, without credentials, and restores them.
+- **Backup**: Saves all settings in one file, without credentials, and restores them. While you are signed in, your addresses stay as they are.
 - **New versions**: The app asks GitHub shortly after startup and then once a day, and tells you once about each new version. A click opens the download page. It never downloads or replaces anything by itself. No data from your Home Assistant is sent. Switch it off under **Behavior → Report new versions**.
 - If not everything fits into the free part of the taskbar, the values at the end of the list are dropped first.
 - Faded values mean there is no connection and you see the last known state.
@@ -125,7 +135,7 @@ Commands go into the `message` field and have to be switched on under **PC → A
 - Windows 11 does not allow taskbar extensions. The display is a transparent window of its own, placed over a free part of the taskbar.
 - Values arrive over WebSocket, and only for the entities you selected.
 - `config.json` sits next to the EXE. The sign-in inside is encrypted with your Windows account (DPAPI) and useless on other PCs. To revoke it: HA profile → Security.
-- The code and its comments are in German. The English texts are in `src/English.cs`.
+- The code and its comments are in German. The English texts are in `src/English.cs`, and `py test\uebersetzung.py` lists missing ones.
 
 ## Build it yourself
 

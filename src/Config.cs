@@ -36,11 +36,21 @@ namespace HaTaskbar
         public string ChartColor { get; set; }   // leer = wie Farbe des Werts, sonst wie Config.ChartColor
         public string Trigger { get; set; }      // nur Kamera: Entitaet, die das Bild einblendet
         public bool Notify { get; set; }         // Hinweis ueber der Taskleiste bei Warnung
+        public string Group { get; set; }        // Name aus Config.Groups, leer = ohne Ueberschrift
+        public bool Tap { get; set; }            // Klick in der Leiste schaltet, statt das Fenster zu oeffnen
+    }
+
+    // Ueberschrift im Aufklappfenster
+    public class Group
+    {
+        public string Name { get; set; }
+        public bool Closed { get; set; }
     }
 
     public class Config
     {
         public string Url { get; set; }
+        public string Url2 { get; set; }         // dasselbe Home Assistant von ausserhalb, darf fehlen
         public string Language { get; set; }     // "de" | "en", leer = wie Windows
         public bool NoUpdateCheck { get; set; }
         public string UpdateSeen { get; set; }   // diese neue Version wurde schon gemeldet
@@ -73,6 +83,8 @@ namespace HaTaskbar
         public int CameraRefresh { get; set; }   // Sekunden zwischen zwei Bildern
         public int CameraSeconds { get; set; }   // Anzeigedauer nach einem Ausloeser
         public List<Hotkey> Hotkeys { get; set; }
+        public bool SearchKey { get; set; }      // das Kuerzel der Schnellsuche wurde schon einmal angelegt
+        public List<Group> Groups { get; set; }  // in der Reihenfolge des Aufklappfensters
         public bool PcEnabled { get; set; }
         public int PcIdleMinutes { get; set; }
         public List<string> PcGroups { get; set; }  // Schluessel aus PcSensors.Groups
@@ -136,6 +148,23 @@ namespace HaTaskbar
             if (c.Items == null) c.Items = new List<Item>();
             c.Items.RemoveAll(delegate(Item i) { return i == null || string.IsNullOrEmpty(i.Entity); });
             c.Hotkeys.RemoveAll(delegate(Hotkey k) { return k == null; });
+            if (!c.SearchKey)  // neu oder aus einer aelteren Version: Strg+Alt+S, wenn noch frei
+            {
+                c.SearchKey = true;
+                if (!c.Hotkeys.Any(k => k.Action == "search" || (k.Mods == 3 && k.Vk == 0x53)))
+                    c.Hotkeys.Add(new Hotkey { Mods = 3, Vk = 0x53, Action = "search" });
+            }
+            if (c.Groups == null) c.Groups = new List<Group>();
+            c.Groups.RemoveAll(g => g == null || string.IsNullOrWhiteSpace(g.Name));
+            c.Groups = c.Groups.GroupBy(g => g.Name).Select(g => g.First()).ToList();
+            foreach (Item i in c.Items) c.PutInto(i, i.Group);
+        }
+
+        // Legt die Gruppe bei Bedarf an. Leer = keine Gruppe.
+        public void PutInto(Item i, string group)
+        {
+            i.Group = string.IsNullOrWhiteSpace(group) ? null : group.Trim();
+            if (i.Group != null && Groups.All(g => g.Name != i.Group)) Groups.Add(new Group { Name = i.Group });
         }
 
         // ---------- Sichern und Wiederherstellen ----------
@@ -177,11 +206,12 @@ namespace HaTaskbar
         public void Restore(Config from)
         {
             // Die Anmeldung gilt nur fuer die jetzige Adresse: mit Anmeldung bleibt diese stehen
-            string keep = Secret != null ? Url : NormalizeUrl(from.Url) ?? Url;
+            string keep = Secret != null ? Url : NormalizeUrl(from.Url) ?? Url, keep2 = Secret != null ? Url2 : NormalizeUrl(from.Url2);
             if (from.Language == null) from.Language = Language;  // Sicherung aus der Zeit vor der Sprachwahl
             foreach (var p in Shared()) p.SetValue(this, p.GetValue(from, null), null);
             L.Use(Language);
             Url = keep;
+            Url2 = keep2;
         }
 
         DispatcherTimer again;

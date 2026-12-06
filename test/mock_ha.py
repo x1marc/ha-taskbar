@@ -33,7 +33,7 @@ S = {
 }
 
 
-S["climate.bad"]["a"].update(target_temp_step=0.5, min_temp=5, max_temp=30)
+S["climate.bad"]["a"].update(target_temp_step=0.5, min_temp=5, max_temp=30, hvac_modes=["off", "heat", "auto"])
 for _i in ("light.wand", "light.ambientelicht"):
     S[_i]["a"].update(supported_color_modes=["color_temp", "xy"], brightness=128, color_mode="xy", hs_color=[48.4, 78.8], rgb_color=[255, 216, 54], min_color_temp_kelvin=2000, max_color_temp_kelvin=6666)
 S["light.kuche_deckenlicht"]["a"]["supported_color_modes"] = ["onoff"]
@@ -51,7 +51,9 @@ def dev(s, name, features=0, **a): return {"s": s, "a": dict(a, friendly_name=na
 
 
 S["cover.rollladen"] = dev("open", "Rollladen", 15, current_position=60)
-S["cover.tor"] = dev("closed", "Tor", 11)
+S["cover.tor"] = dev("closed", "Tor", 11, device_class="garage")
+S["fan.decke"] = dev("off", "Deckenventilator", 1 + 8, percentage=0, percentage_step=100 / 3, preset_mode="auto", preset_modes=["auto", "sleep", "natural_wind"])
+S["scene.abend"] = e("2026-12-01T18:00:00+00:00", None, "Abend")
 S["media_player.radio"] = dev("playing", "Radio", 1 + 4 + 32 + 128 + 256 + 16384, volume_level=0.35, media_title="Testlied", media_artist="Testband")
 S["media_player.tv"] = dev("off", "Fernseher", 4 + 128 + 256)
 S["lock.haustuer"] = dev("locked", "Haustür")
@@ -130,6 +132,8 @@ class H(BaseHTTPRequestHandler):
                 try: c.ev({"c": {i: {"+": {"s": v}}}})
                 except (OSError, ValueError): CLIENTS.discard(c)  # App wurde hart beendet
             return self.reply(200, "ok")
+        if u.path == "/manifest.json":
+            return self.reply(200, {"name": "Home Assistant"})
         if u.path != "/api/websocket":
             return self.reply(200, "mock")
         key = self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -171,6 +175,12 @@ class H(BaseHTTPRequestHandler):
                 r = {i: [{"start": int((now - 86400 + k * 86400 / n) * 1000), "end": 0, "mean": 20 + 5 * math.sin(k / n * 9)} for k in range(n)] for i in m["statistic_ids"]}
             if t == "history/history_during_period":
                 r = {i: [{"s": "unavailable" if k == 5 else str(20 + k % 7), "lu": now - 86400 + k * 1700.5} for k in range(50)] for i in m["entity_ids"]}
+            if t == "config/area_registry/list":
+                r = [{"area_id": "kueche", "name": "Küche"}, {"area_id": "wohnen", "name": "Wohnzimmer"}]
+            if t == "config/device_registry/list":
+                r = [{"id": "d1", "area_id": "wohnen"}, {"id": "d2", "area_id": None}]
+            if t == "config/entity_registry/list_for_display":
+                r = {"entity_categories": {}, "entities": [{"ei": "light.wand", "di": "d1"}, {"ei": "light.ambientelicht", "di": "d1", "ai": "kueche"}, {"ei": "media_player.radio", "ai": "kueche"}, {"ei": "lock.haustuer", "di": "d2"}]}
             if t == "get_states":
                 r = [{"entity_id": i, "state": v["s"], "attributes": v["a"]} for i, v in S.items()]
             self.tx({"id": m["id"], "type": "result", "success": True, "result": r})
@@ -184,6 +194,13 @@ class H(BaseHTTPRequestHandler):
                 d = m.get("service_data", {})
                 if m["service"] == "set_temperature":
                     S[i]["a"]["temperature"] = d["temperature"]
+                elif m["service"] == "set_hvac_mode":
+                    S[i]["s"] = d["hvac_mode"]
+                elif m["service"] == "set_percentage":
+                    S[i]["s"] = "on"
+                    S[i]["a"]["percentage"] = d["percentage"]
+                elif m["service"] == "set_preset_mode":
+                    S[i]["a"]["preset_mode"] = d["preset_mode"]
                 elif m["service"] == "toggle":
                     S[i]["s"] = "off" if S[i]["s"] == "on" else "on"
                 elif m["service"] == "set_cover_position":

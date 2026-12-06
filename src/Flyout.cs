@@ -42,7 +42,13 @@ namespace HaTaskbar
             SizeChanged += delegate { Top = barTop - ActualHeight - 8; };
 
             var list = new StackPanel { Margin = new Thickness(8, 8, 8, 8) };
-            foreach (Item i in cfg.Items.Where(it => !it.HidePanel)) list.Children.Add(Row(i));
+            List<Item> all = cfg.Items.Where(it => !it.HidePanel).ToList();
+            foreach (Item i in all.Where(it => it.Group == null)) list.Children.Add(Row(i));
+            foreach (Group g in cfg.Groups)
+            {
+                List<Item> mine = all.Where(it => it.Group == g.Name).ToList();
+                if (mine.Count > 0) AddGroup(list, g, mine);
+            }
 
             var open = new Button { Content = L.T("Home Assistant öffnen") };
             open.SetResourceReference(StyleProperty, "Quiet");
@@ -50,9 +56,15 @@ namespace HaTaskbar
             var set = new Button { Content = L.T("Einstellungen") };
             set.SetResourceReference(StyleProperty, "Quiet");
             set.Click += delegate { Finish(); App.Me.OpenSettings(); };
+            var find = new Button { Content = App.IconText("\uE721", 13, "Fg"), ToolTip = L.T("Schnellsuche") };
+            find.SetResourceReference(StyleProperty, "Quiet");
+            AutomationProperties.SetName(find, L.T("Schnellsuche"));
+            find.Click += delegate { Finish(); App.Me.OpenSearch(); };
             var foot = new DockPanel { Margin = new Thickness(8, 6, 8, 6), LastChildFill = false };
             DockPanel.SetDock(set, Dock.Right);
             foot.Children.Add(set);
+            DockPanel.SetDock(find, Dock.Right);
+            foot.Children.Add(find);
             foot.Children.Add(open);
             var footLine = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
             footLine.SetResourceReference(Border.BorderBrushProperty, "Line");
@@ -124,6 +136,47 @@ namespace HaTaskbar
             return App.Me.Client.Status == Link.Online && s != null && s.State != "unavailable";
         }
 
+        // ---------- Gruppen ----------
+
+        // Ueberschrift zum Auf- und Zuklappen. Zugeklappt zeigt sie, was gerade warnt, damit nichts untergeht.
+        void AddGroup(StackPanel list, Group g, List<Item> mine)
+        {
+            TextBlock arrow = App.IconText("\uE70D", 10, "Dim"), name = App.Text(g.Name, 13, "Dim"), worst = App.Text("", 13, "Fg");
+            arrow.Width = 20;
+            name.FontWeight = worst.FontWeight = FontWeights.SemiBold;
+            worst.MaxWidth = 200;
+            var d = new DockPanel();
+            DockPanel.SetDock(worst, Dock.Right);
+            d.Children.Add(worst);
+            d.Children.Add(arrow);
+            d.Children.Add(name);
+            var head = new Button { Content = d, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 32, Margin = new Thickness(0, list.Children.Count > 0 ? 4 : 0, 0, 0) };
+            head.SetResourceReference(StyleProperty, "Quiet");
+            var body = new StackPanel();
+            foreach (Item i in mine) body.Children.Add(Row(i));
+            Action show = delegate
+            {
+                ShowIf(body, !g.Closed);
+                arrow.Text = g.Closed ? "\uE76C" : "\uE70D";
+                AutomationProperties.SetName(head, g.Name + ", " + (g.Closed ? L.T("zugeklappt") : L.T("aufgeklappt")));
+                Item bad = g.Closed ? mine.OrderByDescending(i => Format.Level(i, State(i)) ?? 0).First() : null;
+                bool warns = bad != null && (Format.Level(bad, State(bad)) ?? 0) > 0;
+                ShowIf(worst, warns);
+                if (!warns) return;
+                worst.Text = (bad.Name ?? bad.Entity) + " " + Format.Value(bad, State(bad));
+                ColorChoice.Apply(worst, TextBlock.ForegroundProperty, Format.Brush(bad, State(bad)));
+            };
+            head.Click += delegate
+            {
+                g.Closed = !g.Closed;
+                show();
+                App.Me.Cfg.Save();
+            };
+            updaters.Add(show);
+            list.Children.Add(head);
+            list.Children.Add(body);
+        }
+
         // ---------- Zeilen ----------
 
         UIElement Row(Item i)
@@ -133,8 +186,13 @@ namespace HaTaskbar
             FrameworkElement ctl, middle = null;
             bool cam = Format.IsCamera(i), big = false;
             LightColor color = null;
-            TextBlock sub = null;  // zweite Zeile unter dem Namen
-            if (domain == "climate") ctl = Climate(i, out middle);
+            TextBlock title = null;
+            FrameworkElement sub = null;  // zweite Zeile unter dem Namen
+            if (domain == "climate")
+            {
+                ctl = Climate(i, out middle);
+                sub = ModeLine(i, L.T("Betriebsart"), "hvac_modes", s => s.State, m => Call("climate", "set_hvac_mode", i.Entity, new Dict { { "hvac_mode", m } }));
+            }
             else if (cam) ctl = OpenCamera(i);
             else if (!attr && (domain == "light" || domain == "switch" || domain == "input_boolean" || domain == "fan"))
             {
@@ -148,9 +206,14 @@ namespace HaTaskbar
                     both.Children.Add(Dimmer(i));
                     middle = both;
                 }
+                else if (domain == "fan")
+                {
+                    middle = FanSpeed(i);
+                    sub = ModeLine(i, L.T("Programm"), "preset_modes", s => s.A("preset_mode"), m => Call("fan", "set_preset_mode", i.Entity, new Dict { { "preset_mode", m } }));
+                }
             }
             else if (!attr && domain == "cover") ctl = Cover(i, out middle);
-            else if (!attr && domain == "media_player") ctl = Media(i, out middle, out sub);
+            else if (!attr && domain == "media_player") { ctl = Media(i, out middle, out title); sub = title; }
             else if (!attr && domain == "lock") ctl = Lock(i, out middle);
             else if (!attr && domain == "vacuum") ctl = Vacuum(i, out middle);
             else if (!attr && (domain == "select" || domain == "input_select")) ctl = Select(i, domain);
@@ -188,8 +251,8 @@ namespace HaTaskbar
             if (sub == null) row.Children.Add(n);
             else
             {
-                var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                sub.Margin = n.Margin;
+                var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 3, 0, 3) };
+                sub.Margin = new Thickness(title != null ? 0 : -4, 0, 12, 0);  // der Knopf hat links einen Rand
                 lines.Children.Add(n);
                 lines.Children.Add(sub);
                 row.Children.Add(lines);

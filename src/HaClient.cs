@@ -24,6 +24,9 @@ namespace HaTaskbar
             return double.TryParse(A(key), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : (double?)null;
         }
 
+        // Was ein Geraet kann, steht als Bitfeld im Attribut supported_features
+        public bool Can(int feature) { return ((int)(N("supported_features") ?? 0) & feature) != 0; }
+
         public EntityState With(double value)
         {
             return new EntityState { State = value.ToString(System.Globalization.CultureInfo.InvariantCulture), Attr = Attr };
@@ -63,8 +66,21 @@ namespace HaTaskbar
             return new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         }
 
+        // Fuer die Frage, ob an einer Adresse Home Assistant antwortet
+        static readonly HttpClient Quick = new HttpClient { Timeout = TimeSpan.FromSeconds(4), MaxResponseContentBufferSize = 100000 };
+
         CancellationTokenSource cts;
-        string baseUrl, login;
+        volatile string baseUrl;
+        string login;
+        readonly SemaphoreSlim nudge = new SemaphoreSlim(0);  // das Netzwerk hat sich geaendert
+
+        public HaClient()
+        {
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += delegate { nudge.Release(); };
+        }
+
+        // Adresse der jetzigen Verbindung: zu Hause oder unterwegs
+        public string Address { get { return baseUrl; } }
         volatile Session session;
 
         class Session
@@ -123,16 +139,17 @@ namespace HaTaskbar
         {
             Stop();
             States = new ConcurrentDictionary<string, EntityState>();
+            baseUrl = cfg.Url;
             string secret = cfg.GetSecret();
             if (secret == null) { Set(Link.NoLogin, null); return; }
             cts = new CancellationTokenSource();
             CancellationToken ct = cts.Token;
-            string url = baseUrl = cfg.Url;
+            string home = cfg.Url, away = cfg.Url2 == cfg.Url ? null : cfg.Url2;
             login = secret;
             string[] ids = cfg.AllIds();
             var states = States;
             Set(Link.Connecting, null);
-            Task.Run(() => Loop(url, secret, ids, states, ct));
+            Task.Run(() => Loop(home, away, secret, ids, states, ct));
         }
 
         public void Stop()
@@ -148,32 +165,79 @@ namespace HaTaskbar
         }
         void Raise() { Action c = Changed; if (c != null) c(); }
 
-        async Task Loop(string url, string secret, string[] ids,
+        // Antwortet dort Home Assistant? Fragt ohne Zugangsdaten: in einem fremden Netz kann hinter der Adresse von zu Hause
+        // irgendein anderes Geraet stehen, das die Anmeldung nicht bekommen soll.
+        public static async Task<bool> Answers(string url)
+        {
+            try { return (await Quick.GetStringAsync(url + "/manifest.json").ConfigureAwait(false)).Contains("\"Home Assistant\""); }
+            catch (Exception) { return false; }
+        }
+
+        // away: zweite Adresse, darf fehlen. Dann gilt immer die erste.
+        async Task Loop(string home, string away, string secret, string[] ids,
             ConcurrentDictionary<string, EntityState> states, CancellationToken ct)
         {
             int wait = 2;
+            var refused = new Dictionary<string, string>();  // Adresse, die die Anmeldung ablehnt, mit Begruendung
             while (!ct.IsCancellationRequested)
             {
-                string err = null; bool authFailed = false; bool wasOnline = false;
+                string err = null, url = home; bool wasOnline = false, moved = false;
                 try
                 {
+                    if (away != null && (refused.ContainsKey(home) || !await Answers(home).ConfigureAwait(false))) url = away;
+                    if (ct.IsCancellationRequested) return;
+                    if (refused.TryGetValue(url, out err)) throw new IOException(err);  // nicht immer wieder vergeblich anmelden, sonst sperrt HA den Absender
+                    baseUrl = url;
                     string token = await GetToken(url, secret, ct).ConfigureAwait(false);
-                    await Run(url, token, ids, states, () => { wasOnline = true; }, ct).ConfigureAwait(false);
+                    Func<CancellationToken, Task> leave = null;
+                    if (away != null && !refused.ContainsKey(home)) leave = t => Elsewhere(home, url == home, () => { moved = true; }, t);
+                    await Run(url, token, ids, states, () => { wasOnline = true; }, leave, ct).ConfigureAwait(false);
                     err = L.T("Verbindung getrennt");
                 }
-                catch (AuthException e) { authFailed = true; err = e.Message; }
+                catch (AuthException e)
+                {
+                    err = e.Message;
+                    refused[url] = err;
+                    if (away == null || refused.Count == 2) { if (!ct.IsCancellationRequested) { session = null; Set(Link.NoLogin, err); } return; }
+                    moved = url == home;  // gleich die zweite versuchen
+                }
                 catch (Exception e) { err = e.GetBaseException().Message; }
                 if (ct.IsCancellationRequested) return;
                 session = null;
-                if (authFailed) { Set(Link.NoLogin, err); return; }
+                if (moved) { Set(Link.Connecting, null); continue; }
                 Set(Link.Offline, err);
                 wait = wasOnline ? 2 : Math.Min(wait * 2, 60);
-                try { await Task.Delay(wait * 1000, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
+                try
+                {
+                    if (!await nudge.WaitAsync(wait * 1000, ct).ConfigureAwait(false)) continue;
+                    // Anderes Netzwerk: kurz warten, bis es steht, dann alles neu versuchen
+                    await Task.Delay(1500, ct).ConfigureAwait(false);
+                    while (nudge.Wait(0)) { }
+                }
+                catch (OperationCanceledException) { return; }
+                wait = 2;
+                refused.Clear();
+            }
+        }
+
+        // Kehrt zurueck, sobald die andere Adresse die richtige ist: zu Hause angekommen oder von dort weg
+        async Task Elsewhere(string home, bool atHome, Action moved, CancellationToken ct)
+        {
+            int failed = 0;
+            while (true)
+            {
+                // Zu Hause reicht es, auf Aenderungen am Netzwerk zu achten. Unterwegs zusaetzlich jede Minute nachsehen.
+                if (failed == 0) await nudge.WaitAsync(atHome ? Timeout.Infinite : 60000, ct).ConfigureAwait(false);
+                await Task.Delay(1500, ct).ConfigureAwait(false);
+                while (nudge.Wait(0)) { }
+                bool there = await Answers(home).ConfigureAwait(false);
+                failed = atHome && !there ? failed + 1 : 0;
+                if (there != atHome && (!atHome || failed == 2)) { moved(); return; }
             }
         }
 
         async Task Run(string url, string token, string[] ids,
-            ConcurrentDictionary<string, EntityState> states, Action online, CancellationToken outer)
+            ConcurrentDictionary<string, EntityState> states, Action online, Func<CancellationToken, Task> leave, CancellationToken outer)
         {
             using (var linked = CancellationTokenSource.CreateLinkedTokenSource(outer))
             {
@@ -195,6 +259,7 @@ namespace HaTaskbar
                     online();
                     Set(Link.Online, null);
                     Task ping = Pinger(s);
+                    if (leave != null) { Task go = Leave(leave, linked); }
                     while (true)
                     {
                         linked.CancelAfter(75000);
@@ -210,6 +275,16 @@ namespace HaTaskbar
                     s.Ws.Dispose();
                 }
             }
+        }
+
+        static async Task Leave(Func<CancellationToken, Task> wait, CancellationTokenSource connection)
+        {
+            try
+            {
+                await wait(connection.Token).ConfigureAwait(false);
+                connection.Cancel();
+            }
+            catch (Exception) { }  // Verbindung ist schon weg
         }
 
         static async Task Pinger(Session s)
@@ -404,6 +479,26 @@ namespace HaTaskbar
                     new EntityState { State = Convert.ToString(d["state"]), Attr = (Dict)d["attributes"] }));
             }
             return list;
+        }
+
+        static IEnumerable<Dict> Rows(object list) { return ((System.Collections.IEnumerable)list).Cast<Dict>(); }
+
+        static string Str(Dict d, string key) { object v; return d.TryGetValue(key, out v) ? v as string : null; }
+
+        // Entitaet -> Raum. Der Raum haengt an der Entitaet selbst oder an ihrem Geraet.
+        public async Task<Dictionary<string, string>> Rooms()
+        {
+            var names = Rows(await Call(new Dict { { "type", "config/area_registry/list" } }).ConfigureAwait(false)).ToDictionary(a => Str(a, "area_id"), a => Str(a, "name"));
+            var devices = Rows(await Call(new Dict { { "type", "config/device_registry/list" } }).ConfigureAwait(false)).ToDictionary(d => Str(d, "id"), d => Str(d, "area_id"));
+            var all = (Dict)await Call(new Dict { { "type", "config/entity_registry/list_for_display" } }).ConfigureAwait(false);
+            var r = new Dictionary<string, string>();
+            foreach (Dict e in Rows(all["entities"]))
+            {
+                string area = Str(e, "ai"), device = Str(e, "di"), name;
+                if (area == null && device != null) devices.TryGetValue(device, out area);
+                if (area != null && names.TryGetValue(area, out name)) r[Str(e, "ei")] = name;
+            }
+            return r;
         }
 
         // Meldet dieses Geraet auch bei Home Assistant ab

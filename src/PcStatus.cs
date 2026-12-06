@@ -72,7 +72,7 @@ namespace HaTaskbar
         {
             string hook = cfg.PcEnabled ? Config.Unprotect(cfg.PcHook) : null;
             if (hook == null || !registered.Contains("aktiv")) return;
-            string url = cfg.Url;
+            string url = client.Address;
             var off = new[] { "aktiv", "mikrofon", "kamera", "bildschirm", "vollbild" }.Where(registered.Contains);
             var msg = PcSensors.Update(off.ToDictionary(id => id, id => (object)false));
             try { Task.Run(() => Post(url, hook, msg)).Wait(2000); }
@@ -104,15 +104,15 @@ namespace HaTaskbar
             busy = true;
             try
             {
-                string url = cfg.Url, hook = Config.Unprotect(cfg.PcHook);
+                string server = cfg.Url, url = client.Address, hook = Config.Unprotect(cfg.PcHook);
                 if (hook == null)
                 {
                     hook = await Register(url);
-                    if (cfg.Url != url || !cfg.PcEnabled) return;
+                    if (cfg.Url != server || !cfg.PcEnabled) return;
                     cfg.PcHook = Config.Protect(hook);
                     cfg.Save();
                 }
-                await Listen(url, hook);
+                await Listen(server, url, hook);
                 string[] groups = cfg.PcGroups.ToArray();
                 bool slow = DateTime.UtcNow >= nextSlow;
                 if (slow) nextSlow = DateTime.UtcNow.AddSeconds(cfg.PcSeconds);  // vor dem Warten: Refresh darf es zuruecksetzen
@@ -191,7 +191,7 @@ namespace HaTaskbar
 
         static string Version { get { return typeof(App).Assembly.GetName().Version.ToString(2); } }
 
-        async Task Listen(string url, string hook)
+        async Task Listen(string server, string url, string hook)
         {
             bool want = WantPush;
             if (cfg.PcPush != want)  // legt die Aktion notify.mobile_app_... an oder entfernt sie
@@ -209,7 +209,7 @@ namespace HaTaskbar
             {
                 Action close = await client.Subscribe(new Dict { { "type", "mobile_app/push_notification_channel" },
                     { "webhook_id", hook }, { "support_confirm", true } }, m => Arrived(hook, m));
-                if (!cfg.PcEnabled || cfg.Url != url) { close(); return; }
+                if (!cfg.PcEnabled || cfg.Url != server) { close(); return; }
                 channel = now;
                 closeChannel = close;
                 channelError = null;
@@ -251,7 +251,7 @@ namespace HaTaskbar
         {
             string hook = Config.Unprotect(cfg.PcHook);
             if (hook == null) throw new InvalidOperationException(L.T("Der PC ist nicht angemeldet."));
-            return Post(cfg.Url, hook, new Dict { { "type", "fire_event" },
+            return Post(client.Address, hook, new Dict { { "type", "fire_event" },
                 { "data", new Dict { { "event_type", type }, { "event_data", data } } } });
         }
 

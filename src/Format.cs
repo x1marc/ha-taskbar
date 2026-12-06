@@ -12,7 +12,7 @@ namespace HaTaskbar
             {"on",Both("An","On")},{"off",Both("Aus","Off")},{"open",Both("Offen","Open")},{"closed",Both("Zu","Closed")},{"opening",Both("Öffnet","Opening")},
             {"closing",Both("Schließt","Closing")},{"locked",Both("Verriegelt","Locked")},{"unlocked",Both("Offen","Unlocked")},{"locking",Both("Verriegelt …","Locking")},{"unlocking",Both("Entriegelt …","Unlocking")},
             {"jammed",Both("Klemmt","Jammed")},{"home",Both("Zuhause","Home")},{"not_home",Both("Unterwegs","Away")},{"heat",Both("Heizen","Heating")},{"cool",Both("Kühlen","Cooling")},
-            {"auto",Both("Auto","Auto")},{"idle",Both("Bereit","Idle")},{"playing",Both("Läuft","Playing")},{"paused",Both("Pause","Paused")},{"buffering",Both("Lädt","Buffering")},
+            {"heat_cool",Both("Heizen/Kühlen","Heat/cool")},{"dry",Both("Entfeuchten","Drying")},{"fan_only",Both("Lüften","Fan only")},{"auto",Both("Auto","Auto")},{"idle",Both("Bereit","Idle")},{"playing",Both("Läuft","Playing")},{"paused",Both("Pause","Paused")},{"buffering",Both("Lädt","Buffering")},
             {"standby",Both("Standby","Standby")},{"docked",Both("Ladestation","Docked")},{"cleaning",Both("Reinigt","Cleaning")},{"returning",Both("Fährt zurück","Returning")},{"error",Both("Fehler","Error")},
             {"sunny",Both("Sonnig","Sunny")},{"clear-night",Both("Klar","Clear")},{"cloudy",Both("Bewölkt","Cloudy")},{"partlycloudy",Both("Teils bewölkt","Partly cloudy")},{"rainy",Both("Regen","Rain")},
             {"pouring",Both("Starkregen","Heavy rain")},{"snowy",Both("Schnee","Snow")},{"snowy-rainy",Both("Schneeregen","Sleet")},{"fog",Both("Nebel","Fog")},{"windy",Both("Windig","Windy")},
@@ -38,7 +38,7 @@ namespace HaTaskbar
             return ((System.Collections.IEnumerable)v).Cast<object>().ToArray();
         }
 
-        public static string[] Options(EntityState s) { return ListOf(s, "options").Select(x => Convert.ToString(x, CultureInfo.InvariantCulture)).ToArray(); }
+        public static string[] Texts(EntityState s, string key) { return ListOf(s, key).Select(x => Convert.ToString(x, CultureInfo.InvariantCulture)).ToArray(); }
 
         // Eingetippte Zahl, mit Komma oder Punkt
         public static double? Parse(string text)

@@ -10,7 +10,7 @@ namespace HaTaskbar
     {
         public int Mods { get; set; }       // 1 Alt, 2 Strg, 4 Umschalt, 8 Windows
         public int Vk { get; set; }         // 0 = noch nicht festgelegt
-        public string Action { get; set; }  // "panel" | "ha" | "entity"
+        public string Action { get; set; }  // "panel" | "search" | "ha" | "entity"
         public string Entity { get; set; }
         public string Name { get; set; }
     }

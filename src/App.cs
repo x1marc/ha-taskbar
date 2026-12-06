@@ -11,7 +11,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskleiste")]
-[assembly: AssemblyVersion("1.13.0.0")]
+[assembly: AssemblyVersion("1.14.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
@@ -148,9 +148,22 @@ namespace HaTaskbar
             bar.Rebuild();
         }
 
+        QuickSearch search;
+
+        // Noch einmal dasselbe Kuerzel schliesst sie wieder
+        public void OpenSearch()
+        {
+            if (Client.Status == Link.NoLogin) { OpenSettings(); return; }
+            if (search != null) { search.Finish(); return; }
+            search = new QuickSearch();
+            search.Closed += delegate { search = null; };
+            search.Show();
+            search.Activate();
+        }
+
         public void OpenHa()
         {
-            string u = Config.NormalizeUrl(Cfg.Url);
+            string u = Config.NormalizeUrl(Client.Address);
             if (u != null) Browse(u + "/" + (Cfg.StartPath ?? "").Trim().TrimStart('/'));
         }
 

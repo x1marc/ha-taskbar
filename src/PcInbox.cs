@@ -96,7 +96,7 @@ namespace HaTaskbar
         string Link(string s)
         {
             if (s == null) return null;
-            if (s.StartsWith("/", StringComparison.Ordinal)) s = Config.NormalizeUrl(cfg.Url) + s;
+            if (s.StartsWith("/", StringComparison.Ordinal)) s = App.Me.Client.Address + s;
             Uri u;
             return Uri.TryCreate(s, UriKind.Absolute, out u) && (u.Scheme == "http" || u.Scheme == "https") ? u.AbsoluteUri : null;
         }
