@@ -1,0 +1,5 @@
+# Nur Quelltext. Alle JSON-Dateien hier sind Einstellungen oder Sicherungen, config.json enthaelt die Anmeldung.
+*.json
+*.json.tmp
+*.exe
+__pycache__/

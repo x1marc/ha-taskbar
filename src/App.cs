@@ -1,0 +1,177 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.Versioning;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+[assembly: AssemblyTitle("HA Taskleiste")]
+[assembly: AssemblyVersion("1.11.0.0")]
+[assembly: TargetFramework(".NETFramework,Version=v4.8")]
+
+namespace HaTaskbar
+{
+    public class App : Application
+    {
+        public Config Cfg;
+        public readonly HaClient Client = new HaClient();
+        public static App Me { get { return (App)Current; } }
+        BarWindow bar;
+        public Hotkeys Keys { get { return bar.Keys; } }
+        public PcStatus Pc;
+        SettingsWindow settings;
+        bool? light;
+        string subscribed;
+        public readonly Notifier Notifier = new Notifier();
+
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        const string RunName = "HATaskleiste";
+
+        [STAThread]
+        public static void Main(string[] args)
+        {
+            bool first;
+            using (var mutex = new Mutex(true, @"Local\HaTaskleiste", out first))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\HaTaskleisteShow"))
+            {
+                if (!first)  // zweiter Start oeffnet die Einstellungen der laufenden App
+                {
+                    Native.AllowSetForegroundWindow(-1);  // sonst blinkt deren Fenster nur
+                    show.Set();
+                    return;
+                }
+                string path = args.Length == 2 && args[0] == "--config" ? Path.GetFullPath(args[1])
+                    : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
+                var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                try { app.Cfg = Config.Load(path); }
+                catch (Exception e)
+                {
+                    MessageBox.Show("Die Datei " + path + " ist nicht lesbar:\n\n" + e.Message, "HA Taskleiste");
+                    return;
+                }
+                app.Startup += delegate
+                {
+                    app.CheckTheme();
+                    app.bar = new BarWindow();
+                    app.bar.Show();
+                    app.Client.Changed += delegate
+                    {
+                        app.Dispatcher.BeginInvoke(new Action(delegate { app.Notifier.Check(app.Cfg, app.Client); }));
+                    };
+                    app.Connect();
+                    app.Pc = new PcStatus(app.Cfg, app.Client);
+                    if (app.Cfg.GetSecret() == null) app.OpenSettings();
+                    ThreadPool.RegisterWaitForSingleObject(show,
+                        delegate { app.Dispatcher.BeginInvoke(new Action(app.OpenSettings)); }, null, -1, false);
+                };
+                app.Run();
+                if (app.Pc != null) app.Pc.Stop();
+                app.Client.Stop();
+            }
+        }
+
+        // Folgt dem hellen/dunklen Windows-Design
+        public void CheckTheme()
+        {
+            object v = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0);
+            bool l = v is int && (int)v == 1;
+            if (light == l) return;
+            light = l;
+            string x;
+            using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("theme.xaml"))) x = r.ReadToEnd();
+            string[] c = l
+                ? new[] { "#F3F3F3", "#FFFFFF", "#14000000", "#22000000", "#1A1A1A", "#5F5F5F", "#005FB8", "#FFFFFF", "#9D5D00", "#005FB8", "#0F7B0F", "#7A5C00", "#C42B1C", "#6B3FA0", "#C42B1C" }
+                : new[] { "#202020", "#2D2D2D", "#18FFFFFF", "#22FFFFFF", "#FFFFFF", "#C0C0C0", "#4CC2FF", "#000000", "#FFB347", "#6CB8FF", "#6CCB5F", "#FCE100", "#FF99A4", "#C8A2FF", "#FF4343" };
+            string[] k = { "BG", "CARD", "HOVER", "LINE", "FG", "DIM", "ACCENT", "ONACCENT", "WARN", "BLUE", "GREEN", "YELLOW", "RED", "PURPLE", "ALARM" };
+            for (int i = 0; i < k.Length; i++) x = x.Replace("%" + k[i] + "%", c[i]);
+            Resources.MergedDictionaries.Clear();
+            Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(x));
+        }
+
+        public static void DarkTitle(Window w)
+        {
+            int dark = Me.light == true ? 0 : 1;
+            Native.DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(w).Handle, 20, ref dark, 4);
+        }
+
+        public void OpenSettings()
+        {
+            if (settings == null)
+            {
+                settings = new SettingsWindow();
+                settings.Closed += delegate { settings = null; };
+                settings.Show();
+            }
+            if (settings.WindowState == WindowState.Minimized) settings.WindowState = WindowState.Normal;
+            settings.Activate();
+        }
+
+        // Nach dem Wiederherstellen: alles neu aufbauen und das Ergebnis im selben Reiter melden
+        public void Reload(string message)
+        {
+            Notifier.ClosePinned();
+            if (settings != null) settings.Close();
+            History.Clear();
+            ItemsChanged();
+            OpenSettings();
+            settings.ShowBackup(message);
+        }
+
+        public void OpenHa()
+        {
+            string u = Config.NormalizeUrl(Cfg.Url);
+            if (u != null) Process.Start(u + "/" + (Cfg.StartPath ?? "").Trim().TrimStart('/'));
+        }
+
+        string Ids() { return string.Join(",", Cfg.AllIds()); }
+
+        public void Connect()
+        {
+            subscribed = Ids();
+            Client.Start(Cfg);
+        }
+
+        // Neu verbinden nur, wenn sich die Auswahl der Entitaeten geaendert hat
+        public void ItemsChanged()
+        {
+            Cfg.Save();
+            if (Ids() != subscribed) Connect();
+            bar.Rebuild();
+            bar.Keys.Apply(Cfg.Hotkeys);
+        }
+
+        public static bool Autostart
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(RunName) != null; }
+            set
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
+                    if (value) k.SetValue(RunName, "\"" + Assembly.GetExecutingAssembly().Location + "\"");
+                    else k.DeleteValue(RunName, false);
+            }
+        }
+
+        public static TextBlock Text(string s, double size, string brush)
+        {
+            var t = new TextBlock { Text = s, FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            t.SetResourceReference(TextBlock.ForegroundProperty, brush);
+            return t;
+        }
+
+        public static TextBlock IconText(string glyph, double size, string brush)
+        {
+            TextBlock t = Text(glyph, size, brush);
+            t.FontFamily = IconFont;
+            t.Visibility = glyph == "" ? Visibility.Collapsed : Visibility.Visible;
+            return t;
+        }
+
+        static readonly FontFamily IconFont = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+        public static readonly FontFamily Ui = new FontFamily("Segoe UI Variable Text, Segoe UI");
+    }
+}

@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Automation;
+
+namespace HaTaskbar
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int L, T, R, B; }
+
+    public static class Native
+    {
+        public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MONITORINFO { public int Size; public RECT Monitor, Work; public uint Flags; }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
+        [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+        [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+        [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
+        [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint a, uint b, IntPtr m, WinEventProc p, uint pid, uint tid, uint f);
+        [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr h);
+        [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint Size, Time; }
+        [StructLayout(LayoutKind.Sequential)] public struct POWERSTATUS { public byte AcLine, BatteryFlag, BatteryPercent, Saver; public int Life, FullLife; }
+        [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+        [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ToUnicode(uint vk, uint scan, byte[] state, StringBuilder s, int n, uint flags);
+        [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
+        [DllImport("kernel32.dll")] public static extern bool GetSystemPowerStatus(out POWERSTATUS p);
+
+        // Nicht in Alt+Tab (TOOLWINDOW), nimmt keinen Fokus (NOACTIVATE)
+        public static void NoActivate(System.Windows.Window w)
+        {
+            IntPtr h = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+            SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80 | 0x08000000);
+        }
+
+        // Auch beim Anklicken nicht aktiv werden
+        public static void NeverActivate(System.Windows.Window w)
+        {
+            NoActivate(w);
+            ((System.Windows.Interop.HwndSource)System.Windows.PresentationSource.FromVisual(w)).AddHook(
+                delegate(IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled)
+                {
+                    if (msg != 0x21) return IntPtr.Zero;  // WM_MOUSEACTIVATE
+                    handled = true;
+                    return new IntPtr(3);  // MA_NOACTIVATE
+                });
+        }
+
+        // Sekunden seit der letzten Eingabe mit Maus oder Tastatur
+        public static uint IdleSeconds()
+        {
+            var li = new LASTINPUTINFO { Size = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
+            GetLastInputInfo(ref li);
+            return unchecked((uint)Environment.TickCount - li.Time) / 1000;
+        }
+
+        [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+    }
+
+    public static class Taskbar
+    {
+        public static IntPtr Handle() { return Native.FindWindow("Shell_TrayWnd", null); }
+
+        // Deckt das Vordergrundfenster den ganzen Monitor der Taskleiste ab (Spiel, Video)?
+        public static bool FullscreenActive(IntPtr bar)
+        {
+            IntPtr f = Native.GetForegroundWindow();
+            if (f == IntPtr.Zero) return false;
+            var cls = new StringBuilder(128);
+            Native.GetClassName(f, cls, 128);
+            string c = cls.ToString();
+            // Desktop, Startmenue, Suche, Alt+Tab und Benachrichtigungen sind auch bildschirmfuellend
+            if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Windows.UI.Core.CoreWindow" ||
+                c == "XamlExplorerHostIslandWindow" || c == "ForegroundStaging") return false;
+            IntPtr mon = Native.MonitorFromWindow(bar, 2);
+            if (Native.MonitorFromWindow(f, 2) != mon) return false;
+            var mi = new Native.MONITORINFO { Size = Marshal.SizeOf(typeof(Native.MONITORINFO)) };
+            RECT r;
+            if (!Native.GetMonitorInfo(mon, ref mi) || !Native.GetWindowRect(f, out r)) return false;
+            // Maximierte Fenster ragen bei automatisch ausgeblendeter Leiste ueber den Rand: nicht als Vollbild werten
+            return r.L == mi.Monitor.L && r.T == mi.Monitor.T && r.R == mi.Monitor.R && r.B == mi.Monitor.B;
+        }
+
+        // Liegt die Taskleiste (oder ein anderes ihrer Fenster) ueber unserem?
+        public static bool IsAbove(IntPtr bar, IntPtr mine)
+        {
+            for (IntPtr h = Native.GetWindow(mine, 3); h != IntPtr.Zero; h = Native.GetWindow(h, 3))
+                if (h == bar) return true;
+            return false;
+        }
+
+        // Freie Abschnitte (Pixel, absolut) links vom Infobereich. Laeuft im Hintergrund-Thread.
+        public static List<KeyValuePair<int, int>> Gaps(IntPtr bar)
+        {
+            RECT b, t;
+            Native.GetWindowRect(bar, out b);
+            IntPtr tray = Native.FindWindowEx(bar, IntPtr.Zero, "TrayNotifyWnd", null);
+            int end = tray != IntPtr.Zero && Native.GetWindowRect(tray, out t) && t.L > b.L ? t.L : b.R - 350;
+
+            var req = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
+            req.Add(AutomationElement.BoundingRectangleProperty);
+            var used = new List<KeyValuePair<int, int>>();
+            AutomationElement root = AutomationElement.FromHandle(bar);  // vor Activate(), sonst nicht durchsuchbar
+            using (req.Activate())
+            {
+                var found = root.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+                foreach (AutomationElement e in found)
+                {
+                    var r = e.Cached.BoundingRectangle;
+                    if (r.IsEmpty || r.Width < 2 || r.Left >= end) continue;
+                    used.Add(new KeyValuePair<int, int>((int)r.Left, (int)Math.Ceiling(r.Right)));
+                }
+            }
+            var gaps = new List<KeyValuePair<int, int>>();
+            if (used.Count == 0) return gaps;  // Leiste gerade im Aufbau
+            int x = b.L;
+            foreach (var u in used.OrderBy(k => k.Key))
+            {
+                if (u.Key - x >= 60) gaps.Add(new KeyValuePair<int, int>(x, u.Key));
+                x = Math.Max(x, u.Value);
+            }
+            if (end - x >= 60) gaps.Add(new KeyValuePair<int, int>(x, end));
+            return gaps;
+        }
+    }
+}

@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web.Script.Serialization;
+
+namespace HaTaskbar
+{
+    public class Item
+    {
+        public string Entity { get; set; }
+        public string Name { get; set; }
+        public bool Bar { get; set; }            // true = in der Taskleiste, sonst nur im Aufklappfenster
+        public bool HidePanel { get; set; }      // im Aufklappfenster weglassen
+        public string Icon { get; set; }         // Schluessel aus Format.Icons
+        public string Color { get; set; }        // Schluessel aus Format.Colors, leer = Standard
+        public string Attribute { get; set; }    // statt des Zustands dieses Attribut zeigen
+        public int? Decimals { get; set; }       // leer = automatisch
+        public string Unit { get; set; }         // leer = Einheit aus Home Assistant
+        public bool HideUnit { get; set; }
+        public double? WarnAbove { get; set; }
+        public double? WarnBelow { get; set; }
+        public string WarnState { get; set; }    // z. B. "on" oder "Offen"
+        public string WarnColor { get; set; }    // leer = wie Config.WarnColor
+        public double? AlarmAbove { get; set; }  // zweite Stufe, unabhaengig von der Warnung
+        public double? AlarmBelow { get; set; }
+        public string AlarmState { get; set; }
+        public string AlarmColor { get; set; }
+        public bool AlarmQuiet { get; set; }     // kein Hinweis bei Alarm
+        public bool OnlyWarn { get; set; }       // in der Leiste nur bei Warnung oder Alarm zeigen
+        public bool Rotate { get; set; }         // teilt sich in der Leiste einen Platz mit anderen
+        public bool HideChart { get; set; }
+        public string ChartColor { get; set; }   // leer = wie Farbe des Werts, sonst wie Config.ChartColor
+        public string Trigger { get; set; }      // nur Kamera: Entitaet, die das Bild einblendet
+        public bool Notify { get; set; }         // Hinweis ueber der Taskleiste bei Warnung
+    }
+
+    public class Config
+    {
+        public string Url { get; set; }
+        public string Side { get; set; }         // "left" | "right"
+        public string Secret { get; set; }       // DPAPI-verschluesselt: "refresh:..." oder "token:..."
+        public string Size { get; set; }         // "s" | "m" | "l"
+        public string Spacing { get; set; }      // "s" | "m" | "l"
+        public bool HideLabels { get; set; }
+        public bool Separators { get; set; }
+        public bool Backdrop { get; set; }
+        public string Click { get; set; }        // "panel" | "ha"
+        public string StartPath { get; set; }    // Seite in HA, z. B. /lovelace/0
+        public bool KeepFullscreen { get; set; }
+        public int RotateSeconds { get; set; }
+        public string PanelWidth { get; set; }   // "s" | "m" | "l"
+        public int? Chart { get; set; }          // Stunden, 0 = aus
+        public string ChartColor { get; set; }   // Schluessel aus Format.Colors oder "#RRGGBB"
+        public string WarnColor { get; set; }    // ebenso, leer = Orange passend zum Design
+        public string AlarmColor { get; set; }   // ebenso, leer = Rot passend zum Design
+        public int AlarmSeconds { get; set; }    // Anzeigedauer bei Alarm, 0 = bis zum Anklicken
+        public bool AlarmSilent { get; set; }
+        public string BigChart { get; set; }     // beim Drueberfahren: "off" | "s" | "m" | "l"
+        public int? ChartDelay { get; set; }     // Millisekunden bis zur grossen Kurve
+        public int? MessageSeconds { get; set; } // Anzeigedauer von Hinweisen und Nachrichten, 0 = bis zum Anklicken
+        public int? ButtonSeconds { get; set; }  // dasselbe fuer Nachrichten mit Knoepfen
+        public int CameraWidth { get; set; }
+        public double? CameraX { get; set; }     // vom Benutzer gewaehlter Platz, leer = unten rechts
+        public double? CameraY { get; set; }
+        public bool CameraLive { get; set; }     // Video statt einzelner Bilder
+        public int CameraRefresh { get; set; }   // Sekunden zwischen zwei Bildern
+        public int CameraSeconds { get; set; }   // Anzeigedauer nach einem Ausloeser
+        public List<Hotkey> Hotkeys { get; set; }
+        public bool PcEnabled { get; set; }
+        public int PcIdleMinutes { get; set; }
+        public List<string> PcGroups { get; set; }  // Schluessel aus PcSensors.Groups
+        public int PcSeconds { get; set; }       // Abstand fuer Messwerte wie Auslastung
+        public List<string> PcKnown { get; set; }   // in Home Assistant angelegt und eingeschaltet
+        public bool PcNoMessages { get; set; }
+        public bool PcSilent { get; set; }       // Nachrichten ohne Ton
+        public bool PcCommands { get; set; }     // Sperren, Energiesparen usw. aus Home Assistant erlauben
+        public bool PcPush { get; set; }         // in Home Assistant als Empfaenger von Nachrichten eingetragen
+        public string PcId { get; set; }
+        public string PcHook { get; set; }       // DPAPI-verschluesselt, wirkt wie ein Passwort fuer dieses Geraet
+        public List<Item> Items { get; set; }
+
+        [ScriptIgnore] public int ChartHours { get { return Chart ?? 24; } }
+
+        // Alles, was abonniert werden muss
+        public string[] AllIds()
+        {
+            return Items.Select(i => i.Entity).Concat(Items.Select(i => i.Trigger)).Where(x => !string.IsNullOrEmpty(x))
+                .Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        }
+
+        [ScriptIgnore] public string FilePath;
+
+        public static Config Load(string path)
+        {
+            Config c = null;
+            if (File.Exists(path))
+                c = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(path, Encoding.UTF8));
+            if (c == null) c = new Config();
+            c.Repair();
+            c.FilePath = path;
+            return c;
+        }
+
+        // Fehlende oder unsinnige Angaben durch Standardwerte ersetzen
+        void Repair()
+        {
+            Config c = this;
+            if (c.Url == null) c.Url = "http://homeassistant.local:8123";
+            if (c.Side != "right") c.Side = "left";
+            if (c.Size != "s" && c.Size != "l") c.Size = "m";
+            if (c.Spacing != "s" && c.Spacing != "l") c.Spacing = "m";
+            if (c.Click != "ha") c.Click = "panel";
+            if (c.PanelWidth != "s" && c.PanelWidth != "l") c.PanelWidth = "m";
+            if (c.BigChart != "off" && c.BigChart != "s" && c.BigChart != "l") c.BigChart = "m";
+            if (c.ChartDelay == null || c.ChartDelay < 0 || c.ChartDelay > 10000) c.ChartDelay = 250;
+            if (c.MessageSeconds == null || c.MessageSeconds < 0) c.MessageSeconds = 15;
+            if (c.ButtonSeconds == null || c.ButtonSeconds < 0) c.ButtonSeconds = 60;
+            if (c.AlarmSeconds < 0) c.AlarmSeconds = 0;
+            if (c.RotateSeconds < 1) c.RotateSeconds = 5;
+            if (c.CameraWidth < 200) c.CameraWidth = 480;
+            if (c.CameraRefresh < 1) c.CameraRefresh = 2;
+            if (c.CameraSeconds < 1) c.CameraSeconds = 20;
+            if (c.PcIdleMinutes < 1) c.PcIdleMinutes = 5;
+            if (c.PcSeconds < 10) c.PcSeconds = 60;
+            if (c.PcGroups == null) c.PcGroups = PcSensors.Standard.ToList();
+            if (c.PcKnown == null) c.PcKnown = new List<string>();
+            if (c.Hotkeys == null) c.Hotkeys = new List<Hotkey> { new Hotkey { Mods = 3, Vk = 0x48, Action = "panel" } };  // Strg+Alt+H
+            if (c.Items == null) c.Items = new List<Item>();
+            c.Items.RemoveAll(delegate(Item i) { return i == null || string.IsNullOrEmpty(i.Entity); });
+            c.Hotkeys.RemoveAll(delegate(Hotkey k) { return k == null; });
+        }
+
+        // ---------- Sichern und Wiederherstellen ----------
+
+        // Gehoert zu diesem PC und dieser Anmeldung, kommt nie in eine Sicherung und wird nie daraus uebernommen
+        static readonly string[] Private = { "Secret", "PcHook", "PcId", "PcEnabled", "PcKnown", "PcCommands", "PcPush" };
+
+        static IEnumerable<System.Reflection.PropertyInfo> Shared()
+        {
+            return typeof(Config).GetProperties().Where(p => p.CanWrite && !Private.Contains(p.Name));
+        }
+
+        public void Export(string path)
+        {
+            var d = new Dictionary<string, object> { { "Sicherung", "HA Taskleiste" } };
+            foreach (var p in Shared()) d[p.Name] = p.GetValue(this, null);
+            File.WriteAllText(path, new JavaScriptSerializer().Serialize(d), new UTF8Encoding(false));
+        }
+
+        // Liest eine Sicherung, ohne etwas zu aendern
+        public static Config ReadBackup(string path)
+        {
+            const string no = "Das ist keine Sicherung der HA Taskleiste.";
+            if (new FileInfo(path).Length > 1000000) throw new InvalidDataException(no);
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            try
+            {
+                var d = new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>;
+                if (d == null || !d.ContainsKey("Items") || !d.ContainsKey("Side")) throw new InvalidDataException(no);
+                Config c = new JavaScriptSerializer().Deserialize<Config>(text);
+                c.Repair();
+                return c;
+            }
+            catch (ArgumentException) { throw new InvalidDataException(no); }
+            catch (InvalidOperationException) { throw new InvalidDataException(no); }
+            catch (FormatException) { throw new InvalidDataException(no); }
+        }
+
+        public void Restore(Config from)
+        {
+            // Die Anmeldung gilt nur fuer die jetzige Adresse: mit Anmeldung bleibt diese stehen
+            string keep = Secret != null ? Url : NormalizeUrl(from.Url) ?? Url;
+            foreach (var p in Shared()) p.SetValue(this, p.GetValue(from, null), null);
+            Url = keep;
+        }
+
+        public void Save()
+        {
+            string tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(this), new UTF8Encoding(false));
+            if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
+            else File.Move(tmp, FilePath);
+        }
+
+        public void SetSecret(string plain) { Secret = Protect(plain); }
+        public string GetSecret() { return Unprotect(Secret); }
+
+        public static string Protect(string plain)
+        {
+            return plain == null ? null : Convert.ToBase64String(
+                ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), null, DataProtectionScope.CurrentUser));
+        }
+
+        public static string Unprotect(string coded)
+        {
+            if (string.IsNullOrEmpty(coded)) return null;
+            try
+            {
+                return Encoding.UTF8.GetString(
+                    ProtectedData.Unprotect(Convert.FromBase64String(coded), null, DataProtectionScope.CurrentUser));
+            }
+            catch (CryptographicException) { return null; }  // andere(r) Benutzer/PC: neu anmelden
+            catch (FormatException) { return null; }
+        }
+
+        // Liefert die bereinigte Basis-URL oder null, wenn sie ungueltig ist.
+        public static string NormalizeUrl(string s)
+        {
+            s = (s ?? "").Trim().TrimEnd('/');
+            if (s.Length > 0 && s.IndexOf("://", StringComparison.Ordinal) < 0) s = "http://" + s;
+            Uri u;
+            if (!Uri.TryCreate(s, UriKind.Absolute, out u)) return null;
+            if (u.Scheme != "http" && u.Scheme != "https") return null;
+            return u.GetLeftPart(UriPartial.Authority);
+        }
+    }
+}

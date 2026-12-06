@@ -1,0 +1,117 @@
+# HA Taskleiste
+
+Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste. Eine einzelne EXE, nichts zu installieren.
+
+## Einrichten
+
+1. `HATaskleiste.exe` starten. Beim ersten Mal öffnen sich die Einstellungen.
+2. **Im Browser anmelden** klicken und dich auf der Home-Assistant-Seite anmelden. Alternativ ein langlebiges Zugriffstoken einfügen (HA-Profil → Sicherheit).
+3. Rechtsklick auf die Anzeige → **Mit Windows starten**.
+
+## Bedienen
+
+| Aktion | Wirkung |
+|---|---|
+| Linksklick | Aufklappfenster mit allen Werten und Schaltern |
+| Rechtsklick | Einstellungen, linke/rechte Seite, Autostart, Beenden |
+| Strg+Alt+H | Aufklappfenster auf und zu (änderbar unter **Tasten**) |
+| EXE nochmals starten | Öffnet die Einstellungen |
+
+- Lichter, Steckdosen, Helfer-Schalter und Ventilatoren bekommen im Aufklappfenster einen Schalter, Szenen, Skripte und Taster einen Knopf. Dimmbare Lichter haben zusätzlich einen Regler, farbige auch einen Farbpunkt (Klick öffnet Schnellfarben, Farbe, Sättigung und Weißton), Heizungen − und + für die Solltemperatur. Messwerte zeigen eine Verlaufskurve.
+- **Kameras**: Im Aufklappfenster mit der Maus über die Zeile fahren zeigt das Bild, ein Klick hält es offen, bis du es mit ✕ schließt. Unter **Aufklappfenster → Kamerabild erneuern** wählst du zwischen Live und einem festen Abstand. Live zeigt echtes Video ohne Ton. Der Start dauert je nach Kamera einige Sekunden, bis dahin stehen einzelne Bilder da; das Video liegt rund 3 bis 4 Sekunden zurück. Kameras ohne Video zeigen Einzelbilder, so schnell sie kommen. Ein offenes Bild lässt sich verschieben und am Rand größer oder kleiner ziehen; Größe und Platz werden gemerkt. Regler, Vorschau und Zurücksetzen stehen unter **Aufklappfenster**. Unter **Werte → Mehr → Einblenden bei** lässt sich ein Auslöser wählen (Klingel, Bewegung), der das Bild von selbst zeigt. Solange die Maus darauf steht, bleibt es stehen.
+- **Große Kurve**: Im Aufklappfenster mit der Maus über einen Messwert fahren zeigt den Verlauf groß, mit Uhrzeiten sowie tiefstem und höchstem Wert. Steht die Maus auf der kleinen Kurve, zeigt die große Wert und Uhrzeit genau dieser Stelle. Größe oder Aus unter **Aufklappfenster → Große Kurve**, die Wartezeit unter **Große Kurve öffnen nach**, der Zeitraum unter **Verlaufskurven**. Werte mit ausgeschalteter Kurve haben auch keine große.
+- **Kurvenfarbe**: für alle unter **Aufklappfenster → Farbe der Kurven**, einzeln unter **Werte → Mehr → Kurvenfarbe**.
+- **Warnung und Alarm**: Unter **Werte → Mehr** hat jeder Wert zwei Stufen, beide freiwillig. Beispiel CO₂: **Warnen ab** 1000, **Alarm ab** 1500. Ein Alarm hat eine eigene Farbe, einen Ton, erscheint auch bei Vollbild und bleibt bis zum Anklicken stehen. Farbe, Ton und Dauer stehen unter **Verhalten**. Besteht ein Alarm schon beim Start der App, wird er gemeldet, eine Warnung nicht.
+- **Warnfarbe**: für alle unter **Verhalten → Warnfarbe**, einzeln unter **Werte → Mehr → Warnfarbe**. Sie gilt in der Leiste, im Aufklappfenster und für Hinweise.
+- **Sicherung**: speichert alle Einstellungen in einer Datei, ohne Zugangsdaten, und stellt sie wieder her. Anmeldung und PC-Meldung bleiben dabei unverändert. Der Stand vor dem Wiederherstellen liegt in `vor-wiederherstellung.json` neben der EXE.
+- **Wechselnde Werte**: Werte mit dieser Option (unter **Mehr**) teilen sich einen Platz in der Leiste. Mit der Maus darauf bleibt der Wechsel stehen.
+- **PC** (anfangs aus): meldet diesen PC als Gerät an Home Assistant. Immer dabei sind Aktiv, Gesperrt, Akku und Lädt. Dazu wählbar: Auslastung, freier Speicherplatz, Netzwerk, Mikrofon und Kamera in Benutzung, Bildschirm und Vollbild, Lautstärke, letzter Neustart und „Neustart nötig“, aktives Programm (nur der Name, anfangs aus). Messwerte kommen im eingestellten Abstand, alles andere binnen Sekunden. Abgewählte Sensoren werden in Home Assistant deaktiviert. Löschst du das Gerät dort, schaltet sich die Meldung ab.
+- Passt nicht alles in die freie Stelle der Taskleiste, fallen Werte von hinten weg. Die Reihenfolge in den Einstellungen ist also die Wichtigkeit.
+- Jeder Wert hat unter **Werte → Mehr** eigene Optionen: Symbol, Farbe, Attribut statt Zustand, Nachkommastellen, Einheit, Warnung und Alarm (ab, bis oder bei Text), Hinweise dazu, nur bei Warnung oder Alarm in der Leiste, im Aufklappfenster weglassen.
+- **Taskleiste**: Position, Schriftgröße, Abstand, Namen, Trennlinien, Hintergrund. **Verhalten**: Autostart, Klick-Aktion, Startseite in Home Assistant, Vollbild.
+- Hinweise erscheinen beim Wechsel in Warnung oder Alarm, je Stufe höchstens alle 10 Minuten pro Wert. Sie hängen nicht von den Windows-Benachrichtigungen ab. Wie lange sie stehen bleiben, steht unter **Verhalten** in **Benachrichtigungen anzeigen für** und **Alarm anzeigen für**.
+- Blasse Werte heißen: keine Verbindung, letzter bekannter Stand.
+- Bei Vollbild (Spiel, Video) blendet sich die Anzeige aus (abschaltbar). Sie erscheint nur auf dem Hauptbildschirm.
+
+## Nachrichten und Befehle aus Home Assistant
+
+Voraussetzung: Unter **PC** ist die Meldung an Home Assistant eingeschaltet. Dann gibt es dort die Aktion `notify.mobile_app_<pcname>`, hier `notify.mobile_app_laptop`. Ist der PC aus oder im Energiesparmodus, meldet die Aktion einen Fehler und die Nachricht geht verloren. In Automationen hilft dagegen `continue_on_error: true`.
+
+```yaml
+action: notify.mobile_app_laptop
+continue_on_error: true
+data:
+  title: Waschküche
+  message: Die Waschmaschine ist fertig
+```
+
+Mit Knöpfen:
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  title: Haustür
+  message: Die Tür ist seit 10 Minuten offen
+  data:
+    tag: haustuer
+    url: /lovelace/0
+    actions:
+      - action: FLURLICHT_AN
+        title: Licht an
+```
+
+Ein Klick auf den Knopf löst in Home Assistant ein Ereignis aus, wie bei der Handy-App:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+    event_data:
+      action: FLURLICHT_AN
+```
+
+| Angabe unter `data: data:` | Wirkung |
+|---|---|
+| `tag` | Eine neue Nachricht mit gleichem Tag ersetzt die alte. `message: clear_notification` mit dem Tag entfernt sie. |
+| `timeout` | Anzeigedauer in Sekunden. Ohne Angabe gilt die Einstellung unter **Verhalten** (anfangs 15, mit Knöpfen 60). `0` bleibt bis zum Anklicken. |
+| `actions` | Bis zu drei Knöpfe mit `action` und `title`. `action: URI` mit `uri` öffnet eine Webseite. |
+| `url` | Seite, die sich beim Anklicken öffnet: Pfad in Home Assistant oder Adresse mit http(s) |
+| `importance: high` | Auch bei Vollbild zeigen. Andere Nachrichten warten, bis das Vollbild endet. |
+| `sound: none` | Ohne Ton |
+
+Die Anzeigedauer läuft nur, solange jemand am PC ist. Wer zurückkommt, sieht also noch, was inzwischen kam.
+
+Befehle stehen im Feld `message` und müssen unter **PC → Befehle erlauben** eingeschaltet sein (anfangs aus):
+
+| `message` | Wirkung |
+|---|---|
+| `command_lock` | PC sperren |
+| `command_sleep` | Energiesparmodus. Sitzt jemand am PC, bleiben 10 Sekunden zum Abbrechen. |
+| `command_screen_off` | Bildschirm aus bis zur nächsten Eingabe |
+| `command_volume` | Lautstärke, mit `level: 0` bis `100` |
+| `command_mute` | Stumm, mit `mute: false` wieder an |
+| `command_media` | Medientaste, mit `media_command: play_pause`, `next`, `previous` oder `stop` |
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_volume
+  data:
+    level: 30
+```
+
+## Technik
+
+- Windows 11 erlaubt keine Erweiterungen in der Taskleiste. Die Anzeige ist ein eigenes, durchsichtiges Fenster, das sich über eine freie Stelle legt. Die Stelle wird alle 3 Sekunden neu gemessen.
+- Die Werte kommen per WebSocket (`subscribe_entities`), abonniert werden nur die ausgewählten Entitäten.
+- Live-Video kommt als HLS von Home Assistant (`camera/stream`) und wird vom Video-Player in Windows entschlüsselt. Die App bietet ihm die Teilstücke von je einer Sekunde als eigene Abschnitte an, sonst hielte er bis zu 18 Sekunden Abstand. Das Video läuft nur, solange ein Bild offen ist.
+- Kurven kommen aus der Langzeitstatistik, ohne Statistik aus dem Verlauf. Die PC-Meldung nutzt die Schnittstelle der Handy-App (`mobile_app`). Nachrichten kommen über die bestehende WebSocket-Verbindung, nicht über einen Dienst im Internet.
+- `config.json` liegt neben der EXE. Die Anmeldung darin ist mit deinem Windows-Konto verschlüsselt (DPAPI) und auf anderen PCs unbrauchbar. Widerrufen: HA-Profil → Sicherheit.
+
+Neu bauen (vorher die App beenden):
+
+```powershell
+.\build.ps1
+```
+
+Testen ohne echtes Home Assistant: `py test\mock_ha.py`, dann in den Einstellungen die Adresse `http://127.0.0.1:8199` und das Token `test-token` verwenden.
