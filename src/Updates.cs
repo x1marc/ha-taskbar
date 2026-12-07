@@ -10,7 +10,7 @@ namespace HaTaskbar
         const string Api = "https://api.github.com/repos/x1marc/ha-taskleiste/releases/latest";
         public const string Page = "https://github.com/x1marc/ha-taskleiste/releases/latest";
         static readonly Version Own = typeof(App).Assembly.GetName().Version;
-        public static string Current { get { return Own.ToString(2); } }
+        public static string Current { get { return Own.ToString(Own.Build > 0 ? 3 : 2); } }
 
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         public string Newer;        // null = keine bekannt
