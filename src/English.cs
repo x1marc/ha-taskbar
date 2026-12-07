@@ -518,7 +518,8 @@ namespace HaTaskbar
             { "3 Stunden", "3 hours" },
             { "Bis ich es beende", "Until I end it" },
             { "1 Stunde nicht stören", "Do not disturb for 1 hour" },
-            { "Noch keine Nachrichten seit dem Start der App", "No messages since the app started" },
+            { "Keine Nachrichten", "No messages" },
+            { "Nachricht löschen", "Delete message" },
             { "Kamera ausgelöst", "Camera triggered" },
             { "Nicht stören bei Besprechungen", "Do not disturb during meetings" },
             { "Solange ein Programm Mikrofon oder Kamera benutzt, stehen Nachrichten und Warnungen nur in der Liste hinter der Glocke im Aufklappfenster. Alarme erscheinen trotzdem.", "While a program uses the microphone or camera, messages and warnings only go to the list behind the bell in the panel. Alarms still appear." } };

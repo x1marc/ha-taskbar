@@ -90,6 +90,8 @@ namespace HaTaskbar
     {
         readonly ScrollViewer scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         readonly Button bell = new Button();
+        readonly ContentControl newsHead = new ContentControl { Focusable = false };  // bleibt beim Scrollen stehen
+        readonly HashSet<Note> fresh = new HashSet<Note>();  // bleiben hervorgehoben, solange die Liste offen ist
         StackPanel list;
         bool news;
 
@@ -129,15 +131,17 @@ namespace HaTaskbar
             if (news != on) scroll.ScrollToTop();
             news = on;
             HidePreview();
-            scroll.Content = on ? NewsPage() : (object)list;
+            if (on) fresh.UnionWith(App.Me.Notifier.Stack.List.Where(n => !n.Read)); else fresh.Clear();
+            newsHead.Content = on ? NewsHead() : null;
+            scroll.Content = on ? NewsList() : list;
             if (on) foreach (Note n in App.Me.Notifier.Stack.List) n.Read = true;
             ShowBell();
         }
 
-        StackPanel NewsPage()
+        StackPanel NewsHead()
         {
             Messages stack = App.Me.Notifier.Stack;
-            var p = new StackPanel { Margin = new Thickness(16, 10, 16, 12) };
+            var p = new StackPanel { Margin = new Thickness(16, 10, 16, 0) };
             var head = new DockPanel { MinHeight = 32 };
             if (stack.List.Count > 0)
             {
@@ -164,9 +168,15 @@ namespace HaTaskbar
                 row.Children.Add(Small(L.T("Bis ich es beende"), delegate { quiet.Set(TimeSpan.MaxValue); }));
             }
             p.Children.Add(row);
+            return p;
+        }
 
-            if (stack.List.Count == 0) p.Children.Add(App.Text(L.T("Noch keine Nachrichten seit dem Start der App"), 13, "Dim"));
-            foreach (Note n in stack.List) p.Children.Add(NoteRow(n));
+        StackPanel NewsList()
+        {
+            List<Note> notes = App.Me.Notifier.Stack.List;
+            var p = new StackPanel { Margin = new Thickness(16, 0, 16, 12) };
+            if (notes.Count == 0) p.Children.Add(App.Text(L.T("Keine Nachrichten"), 13, "Dim"));
+            foreach (Note n in notes) p.Children.Add(NoteRow(n));
             return p;
         }
 
@@ -181,11 +191,17 @@ namespace HaTaskbar
         UIElement NoteRow(Note n)
         {
             TextBlock time = App.Text(n.Time.ToString(n.Time.Date == DateTime.Today ? "HH:mm" : L.English ? "d MMM HH:mm" : "dd.MM. HH:mm", L.Culture), 12, "Dim");
-            time.Margin = new Thickness(8, 0, 0, 0);
+            time.Margin = new Thickness(8, 0, 4, 0);
             DockPanel.SetDock(time, Dock.Right);
-            TextBlock title = App.Text(string.IsNullOrEmpty(n.Title) ? "Home Assistant" : n.Title, 13, n.Read ? "Fg" : "Accent");
+            var delete = new Button { Content = "✕", Width = 26, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, -4, -6, -4), ToolTip = L.T("Nachricht löschen") };
+            delete.SetResourceReference(StyleProperty, "Quiet");
+            AutomationProperties.SetName(delete, L.T("Nachricht löschen"));
+            delete.Click += delegate { App.Me.Notifier.Stack.Delete(n); };
+            DockPanel.SetDock(delete, Dock.Right);
+            TextBlock title = App.Text(string.IsNullOrEmpty(n.Title) ? "Home Assistant" : n.Title, 13, fresh.Contains(n) ? "Accent" : "Fg");
             title.FontWeight = FontWeights.SemiBold;
             var top = new DockPanel();
+            top.Children.Add(delete);
             top.Children.Add(time);
             top.Children.Add(title);
             TextBlock text = App.Text(n.Text, 13, "Fg");

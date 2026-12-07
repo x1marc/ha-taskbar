@@ -94,6 +94,8 @@ namespace HaTaskbar
             DockPanel.SetDock(status, Dock.Bottom);
             dock.Children.Add(footLine);
             dock.Children.Add(status);
+            DockPanel.SetDock(newsHead, Dock.Top);
+            dock.Children.Add(newsHead);
             scroll.Content = list;
             dock.Children.Add(scroll);
 

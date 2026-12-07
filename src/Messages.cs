@@ -62,6 +62,12 @@ namespace HaTaskbar
             return n;
         }
 
+        public void Delete(Note n)
+        {
+            List.Remove(n);
+            Tell();
+        }
+
         public void ClearList()
         {
             List.Clear();
