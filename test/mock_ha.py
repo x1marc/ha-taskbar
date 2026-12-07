@@ -42,9 +42,6 @@ for _i, _v in S.items():
         _v["a"]["state_class"] = "measurement"
     _c = {"°C": "temperature", "W": "power", "ppm": "carbon_dioxide"}.get(_v["a"].get("unit_of_measurement"))
     if _c: _v["a"]["device_class"] = _c
-# negativ = Einspeisung
-S["sensor.netz_gesamt"] = {"s": "-370", "a": {"friendly_name": "Netz gesamt", "unit_of_measurement": "W", "device_class": "power"}}
-S["sensor.einspeisung_kw"] = {"s": "0.4", "a": {"friendly_name": "Einspeisung", "unit_of_measurement": "kW", "device_class": "power"}}
 S["weather.forecast_home"] = {"s": "cloudy", "a": {"friendly_name": "Forecast Home", "temperature": 3.4, "temperature_unit": "°C"}}
 S["sensor.nas_cpu"] = {"s": "51", "a": {"friendly_name": "NAS CPU", "unit_of_measurement": "°C", "device_class": "temperature"}}
 S["sensor.relais_temperatur"] = {"s": "44", "a": {"friendly_name": "Relais Temperatur", "unit_of_measurement": "°C", "device_class": "temperature"}}  # Diagnose
@@ -130,9 +127,6 @@ class H(BaseHTTPRequestHandler):
             if c is None: return self.reply(500, "kein Kanal")
             c.tx({"id": c.push_id, "type": "event", "event": m})
             return self.reply(200, "ok")
-        if u.path == "/test/old_energy":
-            self.server.old_energy = True
-            return self.reply(200, "ok")
         if u.path == "/test/gone":
             self.server.gone = True
             return self.reply(200, "ok")
@@ -184,14 +178,6 @@ class H(BaseHTTPRequestHandler):
             if t == "recorder/statistics_during_period":
                 n = 288 if m["period"] == "5minute" else 72
                 r = {i: [{"start": int((now - 86400 + k * 86400 / n) * 1000), "end": 0, "mean": 20 + 5 * math.sin(k / n * 9)} for k in range(n)] for i in m["statistic_ids"]}
-                if "change" in m.get("types", []):
-                    r = {i: [{"start": 0, "end": 0, "change": {"sensor.solar_kwh": 1.5, "sensor.bezug_kwh": 2.25}[i]}] * 2 for i in m["statistic_ids"]}
-            if t == "energy/get_prefs":
-                r = {"energy_sources": [
-                    {"type": "grid", "stat_energy_from": "sensor.bezug_kwh", "stat_energy_to": "sensor.zurueck_kwh", "stat_rate": "sensor.netz_gesamt"},
-                    {"type": "solar", "stat_energy_from": "sensor.solar_kwh", "stat_rate": "sensor.solar_leistung_watt"}, {"type": "gas", "stat_energy_from": "sensor.gas"}]}
-                if self.server.old_energy:  # Aufbau aelterer Versionen
-                    r["energy_sources"][0] = {"type": "grid", "flow_from": [{"stat_energy_from": "sensor.bezug_kwh"}], "flow_to": [], "power": [{"stat_rate": "sensor.netz_gesamt"}]}
             if t == "history/history_during_period":
                 r = {i: [{"s": "unavailable" if k == 5 else str(20 + k % 7), "lu": now - 86400 + k * 1700.5} for k in range(50)] for i in m["entity_ids"]}
             if t == "config/area_registry/list":
@@ -273,5 +259,4 @@ socketserver.ThreadingTCPServer.allow_reuse_address = True
 socketserver.ThreadingTCPServer.daemon_threads = True
 socketserver.ThreadingTCPServer.gone = False
 socketserver.ThreadingTCPServer.push = None
-socketserver.ThreadingTCPServer.old_energy = False
 socketserver.ThreadingTCPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8199), H).serve_forever()

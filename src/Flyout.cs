@@ -44,12 +44,6 @@ namespace HaTaskbar
             SizeChanged += delegate { Top = barTop - ActualHeight - 8; };
 
             list = new StackPanel { Margin = new Thickness(8, 8, 8, 8) };
-            if (EnergyView.Ready(cfg))
-            {
-                var energy = new EnergyView();
-                updaters.Add(energy.Update);
-                list.Children.Add(energy);
-            }
             List<Item> all = cfg.Items.Where(it => !it.HidePanel).ToList();
             foreach (Item i in all.Where(it => it.Group == null)) list.Children.Add(Row(i));
             foreach (Group g in cfg.Groups)

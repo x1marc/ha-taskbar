@@ -12,15 +12,13 @@ namespace HaTaskbar
     public class EntityDialog : Window
     {
         readonly string[] domains;
-        readonly Func<EntityState, bool> fits;
         readonly TextBox search = new TextBox();
         readonly StackPanel results = new StackPanel();
         List<KeyValuePair<string, EntityState>> all;
         public string Entity, EntityName;
 
-        public EntityDialog(Window owner, string title, string[] domains, Func<EntityState, bool> fits = null)
+        public EntityDialog(Window owner, string title, string[] domains)
         {
-            this.fits = fits;
             this.domains = domains;
             Owner = owner;
             Title = title;
@@ -48,7 +46,7 @@ namespace HaTaskbar
         {
             Note(L.T("Lade …"));
             string err = null;
-            try { all = (await App.Me.Hub.GetAll()).Where(k => domains.Contains(k.Key.Split('.')[0]) && (fits == null || fits(k.Value))).ToList(); }
+            try { all = (await App.Me.Hub.GetAll()).Where(k => domains.Contains(k.Key.Split('.')[0])).ToList(); }
             catch (Exception e) { err = e.Message; }
             if (err != null) Note(L.T("Nicht möglich: ") + err);
             else Show(search.Text);

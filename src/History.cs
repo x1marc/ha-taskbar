@@ -111,7 +111,7 @@ namespace HaTaskbar
             result[id] = cache[id] = c;
         }
 
-        public static double? Num(Dict d, string key)
+        static double? Num(Dict d, string key)
         {
             object o;
             double v;
@@ -120,7 +120,7 @@ namespace HaTaskbar
                 && !double.IsNaN(v) && !double.IsInfinity(v) ? v : (double?)null;
         }
 
-        public static string Iso(DateTime t) { return t.ToString("yyyy-MM-ddTHH:mm:ss'+00:00'", CultureInfo.InvariantCulture); }
+        static string Iso(DateTime t) { return t.ToString("yyyy-MM-ddTHH:mm:ss'+00:00'", CultureInfo.InvariantCulture); }
         static double Unix(DateTime t) { return (t - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds; }
     }
 }
