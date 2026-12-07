@@ -457,6 +457,11 @@ namespace HaTaskbar
             now.Children.Add(updateNote);
             now.Children.Add(updateButton);
             p.Children.Add(Setting(L.T("Version {0}", Updates.Current), null, now));
+            // Nur hier ganz unten, nirgends sonst und nie von selbst
+            var coffee = new Button { Content = "Buy me a coffee", ToolTip = "buymeacoffee.com/x1marc" };
+            coffee.SetResourceReference(StyleProperty, "Quiet");
+            coffee.Click += delegate { App.Browse("https://buymeacoffee.com/x1marc"); };
+            p.Children.Add(Setting(L.T("Gefällt dir die App?"), L.T("Sie ist und bleibt kostenlos. Wenn du magst, kannst du mir einen Kaffee ausgeben."), coffee));
             return p;
         }
 

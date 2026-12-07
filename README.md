@@ -169,4 +169,6 @@ Testen ohne echtes Home Assistant: `py test\mock_ha.py`, dann in den Einstellung
 
 Privates Projekt, nicht mit Home Assistant oder der Open Home Foundation verbunden. Fehler und Wünsche gern unter [Issues](../../issues).
 
+Die App ist und bleibt kostenlos. Wenn sie dir gefällt, kannst du mir [einen Kaffee ausgeben](https://buymeacoffee.com/x1marc).
+
 Lizenz: [MIT](LICENSE)
