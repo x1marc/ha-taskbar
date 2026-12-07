@@ -280,7 +280,7 @@ namespace HaTaskbar
             { "Home Assistant schickt sie mit der Aktion {0}. Der PC muss dafür an sein.", "Home Assistant sends them with the action {0}. The PC has to be on." },
             { "Ton bei Nachrichten", "Sound for messages" },
             { "Befehle erlauben", "Allow commands" },
-            { "Automationen dürfen den PC sperren, in den Energiesparmodus schicken, den Bildschirm ausschalten sowie Ton und Medien steuern.", "Automations may lock the PC, put it to sleep, turn off the screen and control sound and media." },
+            { "Automationen dürfen den PC sperren, herunterfahren, neu starten und in den Energiesparmodus schicken, den Bildschirm ausschalten, Ton und Medien steuern, Webseiten öffnen und die Programme unten starten.", "Automations may lock, shut down, restart and sleep the PC, turn off the screen, control sound and media, open web pages and start the programs below." },
             { "Inaktiv nach", "Inactive after" },
             { "So lange ohne Maus und Tastatur gilt der PC noch als benutzt", "The PC counts as in use this long without mouse and keyboard" },
             { "Messwerte senden", "Send readings" },
@@ -487,6 +487,20 @@ namespace HaTaskbar
             { "Rollläden", "Blinds" },
             { "Musik und Fernseher", "Music and TV" },
             { "Kameras", "Cameras" },
-            { "Die alte Version, HA Taskleiste, läuft noch. Beende sie per Rechtsklick auf die Anzeige und starte dann HA Taskbar noch einmal.", "The old version, HA Taskleiste, is still running. Right-click the display to quit it, then start HA Taskbar again." } };
+            { "Die alte Version, HA Taskleiste, läuft noch. Beende sie per Rechtsklick auf die Anzeige und starte dann HA Taskbar noch einmal.", "The old version, HA Taskleiste, is still running. Right-click the display to quit it, then start HA Taskbar again." },
+            { "Der PC wird in {0} Sekunden heruntergefahren.", "The PC will shut down in {0} seconds." },
+            { "Der PC wird in {0} Sekunden neu gestartet.", "The PC will restart in {0} seconds." },
+            { "Unter data fehlt url mit einer Adresse (http oder https) oder einem Pfad in Home Assistant.", "data needs url with an address (http or https) or a path in Home Assistant." },
+            { "Unter data fehlt app mit dem Namen des Programms.", "data needs app with the name of the program." },
+            { "„{0}“ steht nicht in der Liste der Programme. Hinzufügen kannst du es in den Einstellungen unter PC.", "“{0}” is not in the list of programs. You can add it in the settings under PC." },
+            { "Ausschalten nicht möglich: ", "Could not turn off: " },
+            { "„{0}“ nicht gestartet: {1}", "“{0}” not started: {1}" },
+            { "Hinzufügen …", "Add …" },
+            { "Programme, die Home Assistant starten darf", "Programs Home Assistant may start" },
+            { "Der Befehl command_launch_app nennt den Namen aus dieser Liste. Andere Programme startet er nicht.", "The command command_launch_app uses the name from this list. It cannot start any other program." },
+            { "Programm wählen", "Choose a program" },
+            { "Programme und Verknüpfungen|*.exe;*.lnk;*.url;*.bat;*.cmd|Alle Dateien|*.*", "Programs and shortcuts|*.exe;*.lnk;*.url;*.bat;*.cmd|All files|*.*" },
+            { "Name des Programms", "Program name" },
+            { "Programm entfernen", "Remove program" } };
     }
 }

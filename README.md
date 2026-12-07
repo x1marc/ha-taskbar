@@ -145,16 +145,32 @@ triggers:
 
 Die Anzeigedauer läuft nur, solange jemand am PC ist. Wer zurückkommt, sieht also noch, was inzwischen kam.
 
-Befehle stehen im Feld `message` und müssen unter **PC → Befehle erlauben** eingeschaltet sein (anfangs aus):
+### Befehle
 
-| `message` | Wirkung |
-|---|---|
-| `command_lock` | PC sperren |
-| `command_sleep` | Energiesparmodus. Sitzt jemand am PC, bleiben 10 Sekunden zum Abbrechen. |
-| `command_screen_off` | Bildschirm aus bis zur nächsten Eingabe |
-| `command_volume` | Lautstärke, mit `level: 0` bis `100` |
-| `command_mute` | Stumm, mit `mute: false` wieder an |
-| `command_media` | Medientaste, mit `media_command: play_pause`, `next`, `previous` oder `stop` |
+Mit Befehlen steuert Home Assistant den PC. Sie müssen unter **PC → Befehle erlauben** eingeschaltet sein (anfangs aus). Der Befehl steht im Feld `message`, weitere Angaben stehen unter `data: data:`.
+
+| `message` | Wirkung | Angaben |
+|---|---|---|
+| `command_lock` | PC sperren | |
+| `command_sleep` | Energiesparmodus. Sitzt jemand am PC, bleiben 10 Sekunden zum Abbrechen. | |
+| `command_shutdown` | Herunterfahren, nach 30 Sekunden zum Abbrechen | |
+| `command_restart` | Neu starten, nach 30 Sekunden zum Abbrechen | |
+| `command_screen_off` | Bildschirm aus bis zur nächsten Eingabe | |
+| `command_volume` | Lautstärke einstellen | `level`: `0` bis `100` |
+| `command_mute` | Ton aus oder wieder an | `mute`: `true` (auch ohne Angabe) oder `false` |
+| `command_media` | Medientaste drücken | `media_command`: `play_pause`, `next`, `previous` oder `stop` |
+| `command_open_url` | Webseite im Browser öffnen | `url`: Adresse mit http(s) oder Pfad in Home Assistant |
+| `command_launch_app` | Programm starten | `app`: Name aus der Liste unter **PC** |
+
+Ohne weitere Angaben:
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_shutdown
+```
+
+Mit Angaben:
 
 ```yaml
 action: notify.mobile_app_laptop
@@ -163,6 +179,35 @@ data:
   data:
     level: 30
 ```
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_media
+  data:
+    media_command: play_pause
+```
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_open_url
+  data:
+    url: /lovelace/0
+```
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_launch_app
+  data:
+    app: Spotify
+```
+
+- **Programme**: Home Assistant kann nur starten, was du unter **PC → Programme, die Home Assistant starten darf** hinzugefügt hast. Den Namen kannst du dort ändern, Groß- und Kleinschreibung ist egal. Soll ein Programm mit Parametern starten, füge eine Verknüpfung hinzu, in der sie stehen. Die Liste gilt nur für diesen PC und kommt nicht in die Sicherung.
+- **Herunterfahren und neu starten**: Programme werden nicht gewaltsam beendet. Hat eines noch ungespeicherte Arbeit, kann es das Ausschalten aufhalten. Kommt während der Wartezeit ein weiterer Befehl zum Ausschalten oder Energiesparen, gilt der neueste.
+- **Einschalten** kann die App den PC nicht, denn sie läuft nur, wenn er an ist. Dafür gibt es in Home Assistant die Integration [Wake on LAN](https://www.home-assistant.io/integrations/wake_on_lan/).
+- Klappt ein Befehl nicht, steht der Grund in einem Hinweis auf dem PC.
 
 ## Technik
 

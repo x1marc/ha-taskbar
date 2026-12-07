@@ -33,6 +33,7 @@ namespace HaTaskbar
 
         readonly Config cfg = App.Me.Cfg;
         readonly StackPanel keys = new StackPanel();
+        readonly StackPanel programs = new StackPanel();
         readonly TextBlock pcNote = App.Text("", 13, "Dim");
         readonly TextBlock updateNote = App.Text("", 13, "Dim");
         readonly Button updateButton = new Button(), newsButton = new Button { Content = L.T("Was ist neu?"), Margin = new Thickness(0, 0, 8, 0) };
@@ -99,6 +100,7 @@ namespace HaTaskbar
             BuildItems();
             BuildGroups();
             BuildKeys();
+            BuildPrograms();
             ShowPc();
             ShowUpdate();
             welcome = cfg.Items.Count == 0;
@@ -446,8 +448,12 @@ namespace HaTaskbar
                 L.T("Home Assistant schickt sie mit der Aktion {0}. Der PC muss dafür an sein.", "notify.mobile_app_" + System.Text.RegularExpressions.Regex.Replace(Environment.MachineName.ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_')),
                 Switch(!cfg.PcNoMessages, v => { cfg.PcNoMessages = !v; App.Me.Pc.Refresh(); })));
             p.Children.Add(Setting(L.T("Ton bei Nachrichten"), null, Switch(!cfg.PcSilent, v => cfg.PcSilent = !v)));
-            p.Children.Add(Setting(L.T("Befehle erlauben"), L.T("Automationen dürfen den PC sperren, in den Energiesparmodus schicken, den Bildschirm ausschalten sowie Ton und Medien steuern."),
+            p.Children.Add(Setting(L.T("Befehle erlauben"), L.T("Automationen dürfen den PC sperren, herunterfahren, neu starten und in den Energiesparmodus schicken, den Bildschirm ausschalten, Ton und Medien steuern, Webseiten öffnen und die Programme unten starten."),
                 Switch(cfg.PcCommands, v => { cfg.PcCommands = v; App.Me.Pc.Refresh(); })));
+            var add = new Button { Content = L.T("Hinzufügen …") };
+            add.Click += delegate { AddProgram(); };
+            p.Children.Add(Setting(L.T("Programme, die Home Assistant starten darf"), L.T("Der Befehl command_launch_app nennt den Namen aus dieser Liste. Andere Programme startet er nicht."), add));
+            p.Children.Add(programs);
             p.Children.Add(Setting(L.T("Inaktiv nach"), L.T("So lange ohne Maus und Tastatur gilt der PC noch als benutzt"), PickInt(Idles, cfg.PcIdleMinutes, v => cfg.PcIdleMinutes = v)));
             p.Children.Add(Setting(L.T("Messwerte senden"), L.T("Auslastung, Netzwerk, Speicherplatz und Windows. Alles andere wird sofort gemeldet."), PickInt(Intervals, cfg.PcSeconds, v => { cfg.PcSeconds = v; App.Me.Pc.Refresh(); })));
             foreach (string[] g in PcSensors.Groups)
@@ -461,6 +467,43 @@ namespace HaTaskbar
                 })));
             }
             return p;
+        }
+
+        void AddProgram()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = L.T("Programm wählen"), Filter = L.T("Programme und Verknüpfungen|*.exe;*.lnk;*.url;*.bat;*.cmd|Alle Dateien|*.*"),
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
+                DereferenceLinks = false  // eine Verknuepfung bringt ihre Parameter mit
+            };
+            if (d.ShowDialog(this) != true) return;
+            string name = System.IO.Path.GetFileNameWithoutExtension(d.FileName), free = name;
+            for (int n = 2; cfg.PcPrograms.Any(x => string.Equals(x.Name, free, StringComparison.OrdinalIgnoreCase)); n++) free = name + " " + n;
+            cfg.PcPrograms.Add(new PcProgram { Name = free, Path = d.FileName });
+            BuildPrograms();
+            Later();
+        }
+
+        void BuildPrograms()
+        {
+            programs.Children.Clear();
+            foreach (PcProgram one in cfg.PcPrograms)
+            {
+                PcProgram x = one;
+                var d = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+                TextBox name = Input(x.Name, 190, v => x.Name = v);
+                AutomationProperties.SetName(name, L.T("Name des Programms"));
+                d.Children.Add(name);
+                AddRight(d, "✕", L.T("Programm entfernen"), true, delegate { cfg.PcPrograms.Remove(x); BuildPrograms(); Later(); });
+                TextBlock path = App.Text(x.Path, 12, "Dim");
+                path.TextTrimming = TextTrimming.CharacterEllipsis;
+                path.VerticalAlignment = VerticalAlignment.Center;
+                path.Margin = new Thickness(12, 0, 8, 0);
+                path.ToolTip = x.Path;
+                d.Children.Add(path);
+                programs.Children.Add(d);
+            }
         }
 
         void ShowPc()

@@ -139,16 +139,69 @@ triggers:
 | `importance: high` | Show in full screen too. Other messages wait until full screen ends. |
 | `sound: none` | No sound |
 
-Commands go into the `message` field and have to be switched on under **PC → Allow commands** (off by default):
+### Commands
 
-| `message` | Effect |
-|---|---|
-| `command_lock` | Lock the PC |
-| `command_sleep` | Sleep. If someone is using the PC, they have 10 seconds to cancel. |
-| `command_screen_off` | Screen off until the next input |
-| `command_volume` | Volume, with `level: 0` to `100` |
-| `command_mute` | Mute, with `mute: false` to unmute |
-| `command_media` | Media key, with `media_command: play_pause`, `next`, `previous` or `stop` |
+With commands, Home Assistant controls the PC. They have to be switched on under **PC → Allow commands** (off by default). The command goes into the `message` field, further fields go under `data: data:`.
+
+| `message` | Effect | Fields |
+|---|---|---|
+| `command_lock` | Lock the PC | |
+| `command_sleep` | Sleep. If someone is using the PC, they have 10 seconds to cancel. | |
+| `command_shutdown` | Shut down, after 30 seconds to cancel | |
+| `command_restart` | Restart, after 30 seconds to cancel | |
+| `command_screen_off` | Screen off until the next input | |
+| `command_volume` | Set the volume | `level`: `0` to `100` |
+| `command_mute` | Mute or unmute | `mute`: `true` (also if left out) or `false` |
+| `command_media` | Press a media key | `media_command`: `play_pause`, `next`, `previous` or `stop` |
+| `command_open_url` | Open a web page in the browser | `url`: an http(s) address or a path in Home Assistant |
+| `command_launch_app` | Start a program | `app`: name from the list under **PC** |
+
+Without further fields:
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_shutdown
+```
+
+With fields:
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_volume
+  data:
+    level: 30
+```
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_media
+  data:
+    media_command: play_pause
+```
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_open_url
+  data:
+    url: /lovelace/0
+```
+
+```yaml
+action: notify.mobile_app_laptop
+data:
+  message: command_launch_app
+  data:
+    app: Spotify
+```
+
+- **Programs**: Home Assistant can only start what you added under **PC → Programs Home Assistant may start**. You can change the name there, upper and lower case do not matter. To start a program with parameters, add a shortcut that contains them. The list applies to this PC only and is not part of the backup.
+- **Shut down and restart**: Programs are not forced to close. One with unsaved work can hold up the shutdown. If another shutdown, restart or sleep command arrives while the countdown is running, the latest one applies.
+- The app cannot **turn the PC on**, because it only runs while the PC is on. Home Assistant has the [Wake on LAN](https://www.home-assistant.io/integrations/wake_on_lan/) integration for that.
+- If a command fails, a notice on the PC tells you why.
 
 ## How it works
 

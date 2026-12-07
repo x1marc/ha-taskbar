@@ -1,7 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
@@ -116,6 +119,20 @@ namespace HaTaskbar
                     if (!LockWorkStation()) throw new System.ComponentModel.Win32Exception();
                     break;
                 case "command_sleep": Sleep(); break;
+                case "command_shutdown": Countdown(L.T("Der PC wird in {0} Sekunden heruntergefahren."), 30, delegate { TurnOff("/s"); }); break;
+                case "command_restart": Countdown(L.T("Der PC wird in {0} Sekunden neu gestartet."), 30, delegate { TurnOff("/r"); }); break;
+                case "command_open_url":
+                    string link = Link(Str(data, "url", 2000));
+                    if (link == null) throw new ArgumentException(L.T("Unter data fehlt url mit einer Adresse (http oder https) oder einem Pfad in Home Assistant."));
+                    App.Browse(link);
+                    break;
+                case "command_launch_app":
+                    string app = Str(data, "app", 200);
+                    if (app == null) throw new ArgumentException(L.T("Unter data fehlt app mit dem Namen des Programms."));
+                    PcProgram found = cfg.PcPrograms.FirstOrDefault(x => string.Equals(x.Name, app.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (found == null) throw new ArgumentException(L.T("„{0}“ steht nicht in der Liste der Programme. Hinzufügen kannst du es in den Einstellungen unter PC.", Cut(app, 60)));
+                    Launch(found);
+                    break;
                 case "command_screen_off":
                     // WM_SYSCOMMAND / SC_MONITORPOWER, 2 = aus. Geht bei der naechsten Eingabe wieder an.
                     DefWindowProc(App.Me.Pc.Window, 0x112, new IntPtr(0xF170), new IntPtr(2));
@@ -158,12 +175,14 @@ namespace HaTaskbar
         // Sitzt jemand davor, bleiben zehn Sekunden zum Abbrechen
         static void Sleep()
         {
-            if (App.Me.Pc.Locked || Native.IdleSeconds() >= 60) { Suspend(); return; }
-            var c = new Card
-            {
-                Tag = Own + "sleep", Text = L.T("Der PC geht in {0} Sekunden in den Energiesparmodus."),
-                Seconds = 10, Color = Format.LevelColor(null, 1), Always = true, Expired = Suspend
-            };
+            if (App.Me.Pc.Locked || Native.IdleSeconds() >= 60) { Stack.Remove(Own + "power"); Suspend(); }
+            else Countdown(L.T("Der PC geht in {0} Sekunden in den Energiesparmodus."), 10, Suspend);
+        }
+
+        // Es laeuft immer nur ein Countdown: der neueste Befehl ersetzt den vorigen
+        static void Countdown(string text, int seconds, Action then)
+        {
+            var c = new Card { Tag = Own + "power", Text = text, Seconds = seconds, Color = Format.LevelColor(null, 1), Always = true, Expired = then };
             c.Buttons.Add(new KeyValuePair<string, Action>(L.T("Abbrechen"), delegate { }));
             Stack.Add(c);
         }
@@ -174,6 +193,39 @@ namespace HaTaskbar
             // Kehrt erst nach dem Aufwachen zurueck
             bool ok = await Task.Run(() => { bool r = SetSuspendState(false, false, false); err = Marshal.GetLastWin32Error(); return r; });
             if (!ok) Hint(L.T("Energiesparen nicht möglich: ") + new System.ComponentModel.Win32Exception(err).Message);
+        }
+
+        // Ohne /f: ein Programm mit ungespeicherter Arbeit kann das Ausschalten noch aufhalten
+        static async void TurnOff(string how)
+        {
+            string err = null;
+            try
+            {
+                int code = await Task.Run(() =>
+                {
+                    var i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), how + " /t 0") { UseShellExecute = false, CreateNoWindow = true };
+                    using (Process p = Process.Start(i)) { p.WaitForExit(); return p.ExitCode; }
+                });
+                if (code != 0) err = new System.ComponentModel.Win32Exception(code).Message;
+            }
+            catch (Exception e) { err = e.GetBaseException().Message; }
+            if (err != null) Hint(L.T("Ausschalten nicht möglich: ") + err);
+        }
+
+        // Was gestartet wird, steht allein in den Einstellungen. Home Assistant schickt nur den Namen, nie Pfad oder Parameter.
+        static async void Launch(PcProgram x)
+        {
+            string err = null;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    var i = new ProcessStartInfo(x.Path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(x.Path) };
+                    using (Process.Start(i)) { }
+                });
+            }
+            catch (Exception e) { err = e.GetBaseException().Message; }
+            if (err != null) Hint(L.T("„{0}“ nicht gestartet: {1}", x.Name, err));
         }
 
         // ---------- Angaben lesen ----------

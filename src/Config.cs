@@ -47,6 +47,13 @@ namespace HaTaskbar
         public bool Closed { get; set; }
     }
 
+    // Darf Home Assistant ueber den Namen starten
+    public class PcProgram
+    {
+        public string Name { get; set; }
+        public string Path { get; set; }  // Programm, Verknuepfung oder Datei
+    }
+
     // Die geerbten Angaben (Adresse, Anmeldung) gehoeren zum ersten Home Assistant
     public class Config : Home
     {
@@ -93,6 +100,7 @@ namespace HaTaskbar
         public bool PcNoMessages { get; set; }
         public bool PcSilent { get; set; }       // Nachrichten ohne Ton
         public bool PcCommands { get; set; }     // Sperren, Energiesparen usw. aus Home Assistant erlauben
+        public List<PcProgram> PcPrograms { get; set; }
         public bool PcPush { get; set; }         // in Home Assistant als Empfaenger von Nachrichten eingetragen
         public string PcId { get; set; }
         public string PcHook { get; set; }       // DPAPI-verschluesselt, wirkt wie ein Passwort fuer dieses Geraet
@@ -174,6 +182,8 @@ namespace HaTaskbar
             if (c.PcSeconds < 10) c.PcSeconds = 60;
             if (c.PcGroups == null) c.PcGroups = PcSensors.Standard.ToList();
             if (c.PcKnown == null) c.PcKnown = new List<string>();
+            if (c.PcPrograms == null) c.PcPrograms = new List<PcProgram>();
+            c.PcPrograms.RemoveAll(x => x == null || string.IsNullOrEmpty(x.Path));
             if (c.Hotkeys == null) c.Hotkeys = new List<Hotkey> { new Hotkey { Mods = 3, Vk = 0x48, Action = "panel" } };  // Strg+Alt+H
             if (c.Items == null) c.Items = new List<Item>();
             c.Items.RemoveAll(delegate(Item i) { return i == null || string.IsNullOrEmpty(i.Entity); });
@@ -200,7 +210,7 @@ namespace HaTaskbar
         // ---------- Sichern und Wiederherstellen ----------
 
         // Gehoert zu diesem PC und dieser Anmeldung, kommt nie in eine Sicherung und wird nie daraus uebernommen
-        static readonly string[] Private = { "Id", "Secret", "More", "PcHook", "PcId", "PcEnabled", "PcKnown", "PcCommands", "PcPush", "UpdateSeen" };
+        static readonly string[] Private = { "Id", "Secret", "More", "PcHook", "PcId", "PcEnabled", "PcKnown", "PcCommands", "PcPrograms", "PcPush", "UpdateSeen" };
 
         static IEnumerable<System.Reflection.PropertyInfo> Shared()
         {
