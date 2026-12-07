@@ -32,7 +32,7 @@ The EXE is not signed, so Windows may warn you on first start ("Windows protecte
 Releases after 1.15.1 are built by GitHub from the published code, which it confirms with an [attestation](../../attestations). You can check a downloaded file with the [GitHub CLI](https://cli.github.com):
 
 ```powershell
-gh attestation verify HATaskbar.exe --repo x1marc/ha-taskleiste
+gh attestation verify HATaskbar.exe --repo x1marc/ha-taskbar
 ```
 
 ## Set up

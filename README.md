@@ -32,7 +32,7 @@ Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („De
 Versionen nach 1.15.1 baut GitHub selbst aus dem veröffentlichten Code und bestätigt das mit einem [Herkunftsnachweis](../../attestations). Prüfen lässt sich eine geladene Datei mit der [GitHub CLI](https://cli.github.com):
 
 ```powershell
-gh attestation verify HATaskbar.exe --repo x1marc/ha-taskleiste
+gh attestation verify HATaskbar.exe --repo x1marc/ha-taskbar
 ```
 
 ## Einrichten

@@ -15,9 +15,9 @@ namespace HaTaskbar
     // Fragt GitHub nach der neuesten Version. Geladen und ersetzt wird erst auf Knopfdruck.
     public class Updates
     {
-        const string Api = "https://api.github.com/repos/x1marc/ha-taskleiste/releases/latest";
-        public const string Page = "https://github.com/x1marc/ha-taskleiste/releases/latest";
-        const string Files = "^https://github\\.com/x1marc/ha-task(leiste|bar)/releases/download/[^/]+/HATaskbar\\.exe$";
+        const string Api = "https://api.github.com/repos/x1marc/ha-taskbar/releases/latest";
+        public const string Page = "https://github.com/x1marc/ha-taskbar/releases/latest";
+        const string Files = "^https://github\\.com/x1marc/ha-taskbar/releases/download/[^/]+/HATaskbar\\.exe$";
         static readonly Version Own = typeof(App).Assembly.GetName().Version;
         public static string Current { get { return Own.ToString(Own.Build > 0 ? 3 : 2); } }
 
