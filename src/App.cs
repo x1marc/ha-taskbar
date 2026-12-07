@@ -13,7 +13,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskleiste")]
-[assembly: AssemblyVersion("1.15.1.0")]
+[assembly: AssemblyVersion("1.16.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
@@ -24,8 +24,9 @@ namespace HaTaskbar
         public Hub Hub;
         public HaClient Client { get { return Hub.Main; } }  // das erste System, auch fuer den PC als Geraet
         public static App Me { get { return (App)Current; } }
-        BarWindow bar;
-        public Hotkeys Keys { get { return bar.Keys; } }
+        // Das erste gehoert zum Hauptbildschirm. Es ist immer da, notfalls unsichtbar, denn es haelt die Tastenkuerzel.
+        public readonly List<BarWindow> Bars = new List<BarWindow>();
+        public Hotkeys Keys { get { return Bars[0].Keys; } }
         public PcStatus Pc;
         public readonly Updates Updates = new Updates();
         SettingsWindow settings;
@@ -38,6 +39,8 @@ namespace HaTaskbar
         [STAThread]
         public static void Main(string[] args)
         {
+            string after = Arg(args, "--after"), path = Arg(args, "--config");
+            if (after != null) Updates.WaitFor(after);
             bool first;
             using (var mutex = new Mutex(true, @"Local\HaTaskleiste", out first))
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\HaTaskleisteShow"))
@@ -48,8 +51,7 @@ namespace HaTaskbar
                     show.Set();
                     return;
                 }
-                string path = args.Length == 2 && args[0] == "--config" ? Path.GetFullPath(args[1])
-                    : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
+                path = path != null ? Path.GetFullPath(path) : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
                 var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 try { app.Cfg = Config.Load(path); }
                 catch (Exception e)
@@ -62,8 +64,7 @@ namespace HaTaskbar
                 app.Startup += delegate
                 {
                     app.CheckTheme();
-                    app.bar = new BarWindow();
-                    app.bar.Show();
+                    app.AddBar(IntPtr.Zero);
                     app.Hub.Changed += delegate
                     {
                         app.Dispatcher.BeginInvoke(new Action(delegate { app.Notifier.Check(app.Cfg, app.Hub); }));
@@ -71,6 +72,7 @@ namespace HaTaskbar
                     app.Connect();
                     app.Pc = new PcStatus(app.Cfg, app.Client);
                     app.Updates.Start();
+                    if (after != null) app.Updates.Installed();
                     if (app.Cfg.Homes.All(h => h.GetSecret() == null)) app.OpenSettings();
                     ThreadPool.RegisterWaitForSingleObject(show,
                         delegate { app.Dispatcher.BeginInvoke(new Action(app.OpenSettings)); }, null, -1, false);
@@ -81,6 +83,39 @@ namespace HaTaskbar
                 app.Cfg.LastChance();
             }
         }
+
+        static string Arg(string[] args, string name)
+        {
+            int n = Array.IndexOf(args, name);
+            return n >= 0 && n + 1 < args.Length ? args[n + 1] : null;
+        }
+
+        void AddBar(IntPtr taskbar)
+        {
+            var b = new BarWindow(taskbar);
+            Bars.Add(b);
+            b.Show();
+        }
+
+        // Je gewaehltem Bildschirm eine Anzeige. Ist der gewaehlte nicht da, springt der Hauptbildschirm ein.
+        public void SyncBars()
+        {
+            string want = Cfg.Screen;
+            List<SideBar> others = want == null ? new List<SideBar>() : Taskbar.Others().Where(s => want == "all" || s.Id == want).ToList();
+            foreach (BarWindow b in Bars.Skip(1).Where(b => others.All(o => o.Handle != b.Own)).ToList()) { Bars.Remove(b); b.Close(); }
+            foreach (SideBar o in others) if (Bars.All(b => b.Own != o.Handle)) AddBar(o.Handle);
+            Bars[0].Off = want != null && want != "all" && others.Count > 0;
+        }
+
+        // Per Tastenkuerzel: auf dem Bildschirm mit der Maus, wenn dort eine Anzeige ist
+        public void TogglePanel()
+        {
+            IntPtr screen = Taskbar.MouseScreen();
+            List<BarWindow> on = Bars.Where(b => !b.Off).ToList();
+            (Bars.FirstOrDefault(b => b.PanelOpen) ?? on.FirstOrDefault(b => b.IsOn(screen)) ?? on[0]).Panel();
+        }
+
+        void RebuildBars() { foreach (BarWindow b in Bars) b.Rebuild(); }
 
         // Folgt dem hellen/dunklen Windows-Design
         public void CheckTheme()
@@ -148,7 +183,7 @@ namespace HaTaskbar
             Pc.Reset();
             Updates.Forget();
             Hub.Sync(Cfg, c => c.Status != Link.Online);  // die Fehlermeldung stuende sonst noch in der alten Sprache da
-            bar.Rebuild();
+            RebuildBars();
         }
 
         QuickSearch search;
@@ -193,8 +228,9 @@ namespace HaTaskbar
         {
             Cfg.Save();
             Connect();
-            bar.Rebuild();
-            bar.Keys.Apply(Cfg.Hotkeys);
+            SyncBars();
+            RebuildBars();
+            Keys.Apply(Cfg.Hotkeys);
         }
 
         public static bool Autostart

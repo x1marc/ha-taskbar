@@ -25,7 +25,10 @@ namespace HaTaskbar
         RECT last;
         Flyout flyout;
         bool gone;
-        public Hotkeys Keys;
+        public Hotkeys Keys;         // nur im Fenster des Hauptbildschirms
+        public readonly IntPtr Own;  // Taskleiste eines weiteren Bildschirms, sonst leer
+        public bool Off;             // der Benutzer will die Anzeige nur auf einem anderen Bildschirm
+        IntPtr Bar { get { return Own != IntPtr.Zero ? Own : Taskbar.Handle(); } }
         readonly HashSet<Border> rotating = new HashSet<Border>();  // teilen sich einen Platz
         int turn;
         DateTime turned = DateTime.UtcNow;
@@ -33,9 +36,10 @@ namespace HaTaskbar
         readonly DispatcherTimer lapse = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Ask.Seconds + 0.1) };
         DateTime tapped;
 
-        public BarWindow()
+        public BarWindow(IntPtr own)
         {
-            Title = "HA Taskleiste";
+            Own = own;
+            Title = own == IntPtr.Zero ? "HA Taskleiste" : "HA Taskleiste 2";
             App.Float(this, false);
             Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));  // fast unsichtbar, aber anklickbar
             ShowActivated = false;
@@ -48,21 +52,33 @@ namespace HaTaskbar
             MouseLeftButtonUp += delegate { Click(); };
             MouseRightButtonUp += delegate { Menu(); };
 
-            App.Me.Hub.Changed += delegate { Dispatcher.BeginInvoke(new Action(Refresh)); };
+            Action changed = delegate { Dispatcher.BeginInvoke(new Action(Refresh)); };
+            App.Me.Hub.Changed += changed;
             hook = delegate { Follow(); };
             SourceInitialized += delegate
             {
                 hwnd = new WindowInteropHelper(this).Handle;
                 Native.NoActivate(this);
-                Keys = new Hotkeys(hwnd, RunKey);
-                Keys.Apply(App.Me.Cfg.Hotkeys);
+                if (own == IntPtr.Zero)
+                {
+                    Keys = new Hotkeys(hwnd, RunKey);
+                    Keys.Apply(App.Me.Cfg.Hotkeys);
+                }
                 IntPtr events = Native.SetWinEventHook(3, 3, IntPtr.Zero, hook, 0, 0, 0);  // EVENT_SYSTEM_FOREGROUND
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
                 t.Tick += delegate { Tick(); };
                 t.Start();
                 // Beim Beenden abmelden: eine spaete Meldung traefe auf ein geschlossenes Fenster
                 lapse.Tick += delegate { lapse.Stop(); Refresh(); };
-                Closed += delegate { gone = true; t.Stop(); lapse.Stop(); Native.UnhookWinEvent(events); };
+                Closed += delegate
+                {
+                    gone = true;
+                    t.Stop();
+                    lapse.Stop();
+                    Native.UnhookWinEvent(events);
+                    App.Me.Hub.Changed -= changed;
+                    if (flyout != null) flyout.Close();
+                };
                 Rebuild();
             };
         }
@@ -177,6 +193,7 @@ namespace HaTaskbar
 
         void Refresh()
         {
+            if (gone) return;
             foreach (Action a in updaters) a();
             ToolTip = App.Me.Hub.Trouble();
             Place();
@@ -186,7 +203,11 @@ namespace HaTaskbar
         {
             if (ticks++ % 10 == 0)  // alle 3 s
             {
-                App.Me.CheckTheme();
+                if (Own == IntPtr.Zero)
+                {
+                    App.Me.CheckTheme();
+                    App.Me.SyncBars();
+                }
                 Measure();
             }
             // Beim Zeigen mit der Maus anhalten, damit man in Ruhe lesen kann
@@ -202,14 +223,14 @@ namespace HaTaskbar
 
         async void Measure()
         {
-            IntPtr bar = Taskbar.Handle();
-            if (measuring || bar == IntPtr.Zero) return;
+            IntPtr bar = Bar;
+            if (measuring || Off || bar == IntPtr.Zero) return;
             measuring = true;
             try
             {
                 var g = await Task.Run(() => Taskbar.Gaps(bar));
                 if (g.Count > 0) gaps = g;
-                Place();
+                if (!gone) Place();
             }
             catch (Exception) { }  // Explorer startet gerade neu: naechster Durchlauf misst wieder
             finally { measuring = false; }
@@ -219,25 +240,24 @@ namespace HaTaskbar
         void Follow()
         {
             if (gone || Application.Current == null) return;
-            IntPtr bar = Taskbar.Handle();
-            bool show = bar != IntPtr.Zero && (App.Me.Cfg.KeepFullscreen || !Taskbar.FullscreenActive(bar));
+            IntPtr bar = Bar;
+            RECT b;
+            bool show = !Off && bar != IntPtr.Zero && Native.GetWindowRect(bar, out b) && (App.Me.Cfg.KeepFullscreen || !Taskbar.FullscreenActive(bar));
             Visibility v = show ? Visibility.Visible : Visibility.Hidden;
             if (Visibility != v) Visibility = v;
             if (!show) return;
-            RECT b;
             Native.GetWindowRect(bar, out b);
             if (b.T != last.T || b.B != last.B || b.L != last.L || b.R != last.R) Place();
             if (Taskbar.IsAbove(bar, hwnd))
                 Native.SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x13);  // TOPMOST, ohne Groesse/Position/Fokus
         }
 
-        void Place()
+        public void Place()
         {
-            IntPtr bar = Taskbar.Handle();
+            IntPtr bar = Bar;
             PresentationSource src = PresentationSource.FromVisual(this);
-            if (src == null || bar == IntPtr.Zero || gaps.Count == 0) return;
             RECT b;
-            Native.GetWindowRect(bar, out b);
+            if (src == null || bar == IntPtr.Zero || gaps.Count == 0 || !Native.GetWindowRect(bar, out b)) return;
             last = b;
             double scale = src.CompositionTarget.TransformToDevice.M11;
             bool right = App.Me.Cfg.Side == "right";
@@ -296,11 +316,16 @@ namespace HaTaskbar
 
         static bool Empty { get { return !App.Me.Hub.LoggedIn || App.Me.Cfg.Items.Count == 0; } }
 
-        void Panel()
+        public bool PanelOpen { get { return flyout != null; } }
+        public bool IsOn(IntPtr screen) { return Native.MonitorFromWindow(Bar, 2) == screen; }
+
+        public void Panel()
         {
             if (Empty) { App.Me.OpenSettings(); return; }
             if (flyout != null) { flyout.Close(); return; }
-            flyout = new Flyout(Left, Top);
+            RECT w = Taskbar.Screen(Bar).Work;
+            double scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11;
+            flyout = new Flyout(Left, Top, new Rect(w.L / scale, w.T / scale, (w.R - w.L) / scale, (w.B - w.T) / scale));
             flyout.Closed += delegate { flyout = null; };
             flyout.Show();
             flyout.Activate();
@@ -310,7 +335,7 @@ namespace HaTaskbar
         {
             if (k.Action == "ha") { App.Me.OpenHa(); return; }
             if (k.Action == "search") { App.Me.OpenSearch(); return; }
-            if (k.Action != "entity") { Panel(); return; }
+            if (k.Action != "entity") { App.Me.TogglePanel(); return; }
             string d = k.Entity.Split('.')[0], err = null;
             try { await App.Me.Hub.CallService(d, HaClient.Trigger(d), k.Entity, null); }
             catch (Exception e) { err = e.Message; }
@@ -330,7 +355,7 @@ namespace HaTaskbar
             {
                 App.Me.Cfg.Side = App.Me.Cfg.Side == "right" ? "left" : "right";
                 App.Me.Cfg.Save();
-                Place();
+                foreach (BarWindow b in App.Me.Bars) b.Place();
             });
             Add(m, L.T("Mit Windows starten"), App.Autostart, delegate { App.Autostart = !App.Autostart; });
             m.Items.Add(new Separator());

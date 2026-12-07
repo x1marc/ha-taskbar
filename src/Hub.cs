@@ -112,6 +112,7 @@ namespace HaTaskbar
 
         // ---------- Entitaeten ----------
 
+        public bool IsMinor(string id) { HaClient c = Of(id); return c != null && c.IsMinor(Plain(id)); }
         public EntityState Get(string id) { HaClient c = Of(id); return c == null ? null : c.Get(Plain(id)); }
         public Task CallService(string domain, string service, string id, Dict data) { return Need(id).CallService(domain, service, Plain(id), data); }
         public Task<byte[]> Picture(string id) { return Need(id).Picture(Plain(id)); }

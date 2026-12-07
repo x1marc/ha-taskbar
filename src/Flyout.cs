@@ -28,16 +28,18 @@ namespace HaTaskbar
         double? cursor;       // Stelle der Maus auf der kleinen Kurve, 0..1
         LightColor openColor;
         bool closing, reset;
+        readonly Rect area;   // des Bildschirms, ohne Taskleiste
 
-        public Flyout(double x, double barTop)
+        public Flyout(double x, double barTop, Rect area)
         {
+            this.area = area;
             Config cfg = App.Me.Cfg;
             Title = "Home Assistant";
             App.Float(this, false);
             SizeToContent = SizeToContent.Height;
             Width = cfg.PanelWidth == "s" ? 340 : cfg.PanelWidth == "l" ? 500 : 410;
-            MaxHeight = Math.Max(200, barTop - 20);
-            Left = Math.Max(8, Math.Min(x, SystemParameters.PrimaryScreenWidth - Width - 8));
+            MaxHeight = Math.Max(200, barTop - area.Top - 20);
+            Left = Math.Max(area.Left + 8, Math.Min(x, area.Right - Width - 8));
             Top = barTop - 400;
             SizeChanged += delegate { Top = barTop - ActualHeight - 8; };
 
@@ -500,7 +502,6 @@ namespace HaTaskbar
             if (chart && !curves.TryGetValue(hoverItem.Entity, out curve)) return;
             string size = App.Me.Cfg.BigChart;
             double wish = !chart ? App.Me.Cfg.CameraWidth : size == "s" ? 420 : size == "l" ? 800 : 580;
-            Rect area = SystemParameters.WorkArea;
             double rightRoom = area.Right - (Left + ActualWidth) - 16, leftRoom = Left - area.Left - 16;
             bool right = rightRoom >= wish || rightRoom >= leftRoom;
             double width = Math.Max(240, Math.Min(wish, Math.Max(rightRoom, leftRoom)));

@@ -55,6 +55,7 @@ namespace HaTaskbar
         public bool NoUpdateCheck { get; set; }
         public string UpdateSeen { get; set; }   // diese neue Version wurde schon gemeldet
         public string Side { get; set; }         // "left" | "right"
+        public string Screen { get; set; }       // leer = Hauptbildschirm, "all" oder die Nummer eines weiteren (SideBar.Id)
         public string Size { get; set; }         // "s" | "m" | "l"
         public string Spacing { get; set; }      // "s" | "m" | "l"
         public bool HideLabels { get; set; }
@@ -155,6 +156,7 @@ namespace HaTaskbar
             }
             if (c.Language != "de" && c.Language != "en") c.Language = null;
             if (c.Side != "right") c.Side = "left";
+            if (c.Screen == "") c.Screen = null;
             if (c.Size != "s" && c.Size != "l") c.Size = "m";
             if (c.Spacing != "s" && c.Spacing != "l") c.Spacing = "m";
             if (c.Click != "ha") c.Click = "panel";

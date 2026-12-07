@@ -515,6 +515,8 @@ namespace HaTaskbar
         static string Str(Dict d, string key) { object v; return d.TryGetValue(key, out v) ? v as string : null; }
 
         volatile Dictionary<string, string> rooms;  // gilt fuer eine Verbindung
+        volatile HashSet<string> minor = new HashSet<string>();  // Diagnose, Einstellung oder versteckt. Bekannt nach Rooms.
+        public bool IsMinor(string id) { return minor.Contains(id); }
 
         // Entitaet -> Raum. Der Raum haengt an der Entitaet selbst oder an ihrem Geraet. Bei weiteren Systemen steht deren Name davor.
         public async Task<Dictionary<string, string>> Rooms(bool fresh)
@@ -526,6 +528,7 @@ namespace HaTaskbar
             var devices = Rows(await Call(new Dict { { "type", "config/device_registry/list" } }).ConfigureAwait(false)).ToDictionary(d => Str(d, "id"), d => Str(d, "area_id"));
             var all = (Dict)await Call(new Dict { { "type", "config/entity_registry/list_for_display" } }).ConfigureAwait(false);
             var r = new Dictionary<string, string>();
+            minor = new HashSet<string>(Rows(all["entities"]).Where(e => e.ContainsKey("ec") && e["ec"] != null || e.ContainsKey("hb") && true.Equals(e["hb"])).Select(e => Str(e, "ei")));
             foreach (Dict e in Rows(all["entities"]))
             {
                 string area = Str(e, "ai"), device = Str(e, "di"), name;

@@ -39,8 +39,9 @@ gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
 
 1. `HATaskleiste.exe` starten. Beim ersten Mal öffnen sich die Einstellungen.
 2. **Im Browser anmelden** klicken und dich auf der Home-Assistant-Seite anmelden. Alternativ ein langlebiges Zugriffstoken einfügen (HA-Profil → Sicherheit).
-3. Rechtsklick auf die Anzeige → **Mit Windows starten**.
-4. Für den Laptop unterwegs, falls dein Home Assistant von außen erreichbar ist: unter **Verbindung → Unterwegs** die zweite Adresse eintragen, zum Beispiel die von Nabu Casa, und **Übernehmen** klicken.
+3. Die App schlägt passende Geräte vor. Haken setzen und auf **Werte hinzufügen** klicken.
+4. Rechtsklick auf die Anzeige → **Mit Windows starten**.
+5. Für den Laptop unterwegs, falls dein Home Assistant von außen erreichbar ist: unter **Verbindung → Unterwegs** die zweite Adresse eintragen, zum Beispiel die von Nabu Casa, und **Übernehmen** klicken.
 
 ## Bedienen
 
@@ -63,6 +64,7 @@ gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
   | Saugroboter | Starten, Pause, zur Ladestation |
   | Auswahllisten | Liste zum Auswählen |
   | Zahlenfelder | Regler, bei großen Bereichen ein Eingabefeld (mit Enter übernehmen) |
+- **Vorschläge**: Der Knopf unter **Werte** zeigt passende Geräte zum Anhaken, nach Art sortiert und höchstens fünf je Art. Alle anderen findest du über die Suche daneben.
 - **Gruppen**: Überschriften im Aufklappfenster, die sich mit einem Klick auf- und zuklappen. Die Gruppe eines Werts wählst du unter **Werte → Mehr → Gruppe**. Umbenennen, ordnen und auflösen geht unter **Aufklappfenster → Gruppen**, dort übernimmt **Räume übernehmen** auch die Räume aus Home Assistant. Steckt in einer zugeklappten Gruppe eine Warnung, steht sie neben der Überschrift.
 - **Schnellsuche**: Strg+Alt+S, Namen oder Raum tippen, Enter. Sie findet alle Geräte aus Home Assistant, auch solche, die nicht in deiner Liste stehen. Rechts steht, was Enter tut. Was sich nicht schalten lässt, öffnet sich im Browser. Benutzt schon ein anderes Programm diese Tasten, wähle unter **Tasten** andere.
 - **Klick in der Leiste schaltet** (anfangs aus): unter **Werte → Mehr** für Lichter, Schalter, Ventilatoren, Szenen, Rollläden, Schlösser, Musik und Saugroboter. Werte ohne diese Option öffnen weiter das Aufklappfenster.
@@ -82,9 +84,10 @@ gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
 - **Taskleiste**: Position, Schriftgröße, Abstand, Namen, Trennlinien, Hintergrund. **Verhalten**: Autostart, Klick-Aktion, Startseite in Home Assistant, Vollbild.
 - Hinweise erscheinen beim Wechsel in Warnung oder Alarm, je Stufe höchstens alle 10 Minuten pro Wert. Sie hängen nicht von den Windows-Benachrichtigungen ab. Wie lange sie stehen bleiben, steht unter **Verhalten** in **Benachrichtigungen anzeigen für** und **Alarm anzeigen für**.
 - **Sprache**: Deutsch oder Englisch unter **Verhalten → Sprache**. Beim ersten Start gilt die Sprache von Windows. Die Namen deiner Werte bleiben, wie sie sind.
-- **Neue Versionen**: Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach und zeigt jede neue Version einmal an. Ein Klick öffnet die Download-Seite, von selbst lädt oder ersetzt sie nichts. Daten aus deinem Home Assistant gehen dabei nicht mit. Abschaltbar unter **Verhalten → Neue Versionen melden**.
+- **Neue Versionen**: Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach und zeigt jede neue Version einmal an. **Jetzt installieren** lädt sie, vergleicht die Datei mit der Prüfsumme von GitHub, ersetzt die alte und startet neu. Deine Einstellungen bleiben. Ohne deinen Klick lädt oder ersetzt die App nichts. Versionen bis 1.15.1 können das noch nicht, dort tauschst du die EXE ein letztes Mal von Hand. Daten aus deinem Home Assistant gehen dabei nicht mit. Abschaltbar unter **Verhalten → Neue Versionen melden**.
 - Blasse Werte heißen: keine Verbindung, letzter bekannter Stand.
-- Bei Vollbild (Spiel, Video) blendet sich die Anzeige aus (abschaltbar). Sie erscheint nur auf dem Hauptbildschirm.
+- Bei Vollbild (Spiel, Video) blendet sich die Anzeige aus (abschaltbar).
+- **Mehrere Bildschirme**: Unter **Taskleiste → Bildschirm** wählst du den Hauptbildschirm, einen anderen oder alle. Dafür muss Windows die Taskleiste auch dort zeigen: Windows-Einstellungen → Personalisierung → Taskleiste → Verhalten der Taskleiste. Ist der gewählte Bildschirm nicht angeschlossen, erscheint die Anzeige auf dem Hauptbildschirm. Hinweise, Kamerabilder nach einem Auslöser und die Schnellsuche erscheinen immer dort.
 
 ## Nachrichten und Befehle aus Home Assistant
 

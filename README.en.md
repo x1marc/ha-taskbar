@@ -39,8 +39,9 @@ gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
 
 1. Start `HATaskleiste.exe`. The settings open the first time.
 2. Click **Sign in with the browser** and sign in on your Home Assistant page. Or paste a long-lived access token (HA profile → Security).
-3. Right-click the display → **Start with Windows**.
-4. For a laptop on the road, if your Home Assistant can be reached from outside: enter the second address under **Connection → When away**, for example the one from Nabu Casa, and click **Apply**.
+3. The app suggests suitable devices. Tick what you want and click **Add values**.
+4. Right-click the display → **Start with Windows**.
+5. For a laptop on the road, if your Home Assistant can be reached from outside: enter the second address under **Connection → When away**, for example the one from Nabu Casa, and click **Apply**.
 
 The app starts in German if Windows is in German, otherwise in English. You can change it under **Behavior → Language**.
 
@@ -71,6 +72,7 @@ What you can control in the panel. Only buttons the device supports are shown:
 | Number fields | Slider, or an input box for large ranges (press Enter to apply) |
 | Cameras | Hover for the image, click to keep it open |
 
+- **Suggestions**: The button under **Values** lists suitable devices to tick, sorted by type, with up to five per type. Use the search next to it for all others.
 - **Groups**: Headings in the panel that expand and collapse with a click. Choose the group of a value under **Values → More → Group**. Rename, sort and remove groups under **Panel → Groups**, where **Use areas** also takes over the areas from Home Assistant. If a collapsed group contains a warning, it is shown next to the heading.
 - **Quick search**: Ctrl+Alt+S, type a name or area, press Enter. It finds every device in Home Assistant, including those not in your list. The right side shows what Enter will do. Anything that cannot be switched opens in the browser. If another program already uses these keys, pick others under **Hotkeys**.
 - **Click in the taskbar switches** (off by default): under **Values → More** for lights, switches, fans, scenes, blinds, locks, music and vacuums. Values without this option still open the panel.
@@ -82,10 +84,11 @@ What you can control in the panel. Only buttons the device supports are shown:
 - **Warning and alarm**: Under **Values → More** every value has two optional levels. Example for CO₂: **Warn from** 1000, **Alarm from** 1500. An alarm has its own color and sound, also appears in full screen and stays until you click it. Notices appear at most every 10 minutes per value and level.
 - **More options per value** under **Values → More**: icon, color, attribute instead of state, decimals, unit, show only on warning or alarm, hide in the panel, rotate several values in one place.
 - **Backup**: Saves all settings in one file, without credentials, and restores them. While you are signed in, your addresses stay as they are. On another PC you sign in to each system again.
-- **New versions**: The app asks GitHub shortly after startup and then once a day, and tells you once about each new version. A click opens the download page. It never downloads or replaces anything by itself. No data from your Home Assistant is sent. Switch it off under **Behavior → Report new versions**.
+- **New versions**: The app asks GitHub shortly after startup and then once a day, and tells you once about each new version. **Install now** downloads it, compares the file with the checksum from GitHub, replaces the old one and restarts. Your settings are kept. Without your click the app never downloads or replaces anything. Versions up to 1.15.1 cannot do this yet, so replace the EXE by hand one last time. No data from your Home Assistant is sent. Switch it off under **Behavior → Report new versions**.
 - If not everything fits into the free part of the taskbar, the values at the end of the list are dropped first.
 - Faded values mean there is no connection and you see the last known state.
-- The display hides in full screen (can be switched off) and appears on the main screen only.
+- The display hides in full screen (can be switched off).
+- **Several displays**: Under **Taskbar → Display** you choose the main display, another one or all of them. Windows has to show the taskbar there too: Windows Settings → Personalization → Taskbar → Taskbar behaviors. If the chosen display is not connected, the values appear on the main display. Notices, camera images shown by a trigger and the quick search always appear there.
 
 ## Report the PC to Home Assistant
 

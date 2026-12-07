@@ -2,4 +2,5 @@
 *.json
 *.json.tmp
 *.exe
+*.exe.*
 __pycache__/

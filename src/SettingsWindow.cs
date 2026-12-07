@@ -35,7 +35,7 @@ namespace HaTaskbar
         readonly StackPanel keys = new StackPanel();
         readonly TextBlock pcNote = App.Text("", 13, "Dim");
         readonly TextBlock updateNote = App.Text("", 13, "Dim");
-        readonly Button updateButton = new Button();
+        readonly Button updateButton = new Button(), newsButton = new Button { Content = L.T("Was ist neu?"), Margin = new Thickness(0, 0, 8, 0) };
         readonly StackPanel groups = new StackPanel();
         readonly TextBlock groupNote = App.Text("", 13, "Dim");
         readonly StackPanel items = new StackPanel();
@@ -50,6 +50,7 @@ namespace HaTaskbar
         bool syncing;
         List<KeyValuePair<string, EntityState>> all;  // gehoert zu Hub.Version = allOf
         int allOf;
+        bool welcome;  // noch keine Werte: Vorschlaege von selbst zeigen, sobald die Verbindung steht
 
         public SettingsWindow()
         {
@@ -100,6 +101,17 @@ namespace HaTaskbar
             BuildKeys();
             ShowPc();
             ShowUpdate();
+            welcome = cfg.Items.Count == 0;
+            Welcome();
+        }
+
+        void Welcome()
+        {
+            if (!welcome || App.Me.Hub.All.All(c => c.Status != Link.Online)) return;
+            welcome = false;
+            if (cfg.Items.Count > 0) return;
+            tabs.SelectedIndex = 0;
+            Ideas();
         }
 
         // Nach dem Wechsel der Sprache: gleicher Platz, gleicher Reiter
@@ -143,7 +155,13 @@ namespace HaTaskbar
         StackPanel Values()
         {
             var p = new StackPanel();
-            p.Children.Add(Labeled(L.T("Hinzufügen"), search));
+            var ideas = new Button { Content = L.T("Vorschläge"), ToolTip = L.T("Passende Geräte zum Anhaken"), Margin = new Thickness(8, 0, 0, 0) };
+            ideas.Click += delegate { Ideas(); };
+            var line = new DockPanel();
+            DockPanel.SetDock(ideas, Dock.Right);
+            line.Children.Add(ideas);
+            line.Children.Add(search);
+            p.Children.Add(Labeled(L.T("Hinzufügen"), line));
             search.ToolTip = L.T("Name oder Entitäts-ID eingeben");
             AutomationProperties.SetName(search, L.T("Entität suchen und hinzufügen"));
             p.Children.Add(results);
@@ -155,6 +173,7 @@ namespace HaTaskbar
         StackPanel Look()
         {
             var p = new StackPanel();
+            p.Children.Add(Setting(L.T("Bildschirm"), L.T("Andere Bildschirme gehen nur, wenn Windows die Taskleiste dort zeigt: Windows-Einstellungen → Personalisierung → Taskleiste → Verhalten der Taskleiste."), ScreenPick()));
             p.Children.Add(Setting("Position", L.T("Freie Stelle der Taskleiste, die benutzt wird"), Pick(Sides, cfg.Side, v => cfg.Side = v)));
             p.Children.Add(Setting(L.T("Schriftgröße"), null, Pick(Sizes, cfg.Size, v => cfg.Size = v)));
             p.Children.Add(Setting(L.T("Abstand"), L.T("Platz zwischen den Werten"), Pick(Spacings, cfg.Spacing, v => cfg.Spacing = v)));
@@ -163,6 +182,15 @@ namespace HaTaskbar
             p.Children.Add(Setting(L.T("Hintergrund"), L.T("Leicht abgesetzte Fläche hinter den Werten"), Switch(cfg.Backdrop, v => cfg.Backdrop = v)));
             p.Children.Add(Setting(L.T("Wechsel"), L.T("Takt für Werte mit „Im Wechsel zeigen“ (Werte → Mehr)"), PickInt(Turns, cfg.RotateSeconds, v => cfg.RotateSeconds = v)));
             return p;
+        }
+
+        // Der gewaehlte Bildschirm bleibt in der Liste, auch wenn er gerade nicht angeschlossen ist
+        ComboBox ScreenPick()
+        {
+            var o = new List<string[]> { new[] { "", "Hauptbildschirm" }, new[] { "all", "Alle Bildschirme" } };
+            o.AddRange(Taskbar.Others().Select(s => new[] { s.Id, s.Label }));
+            if (cfg.Screen != null && o.All(x => x[0] != cfg.Screen)) o.Add(new[] { cfg.Screen, L.T("Bildschirm {0} (nicht da)", cfg.Screen) });
+            return Pick(o.ToArray(), cfg.Screen, v => cfg.Screen = v == "" ? null : v);
         }
 
         StackPanel PanelTab()
@@ -471,9 +499,17 @@ namespace HaTaskbar
             p.Children.Add(Setting(L.T("Neue Versionen melden"), L.T("Fragt beim Start und dann einmal am Tag bei GitHub nach. Daten aus deinem Home Assistant gehen dabei nicht mit."),
                 Switch(!cfg.NoUpdateCheck, v => { cfg.NoUpdateCheck = !v; if (v) App.Me.Updates.Check(); })));
             updateNote.Margin = new Thickness(0, 0, 12, 0);
-            updateButton.Click += delegate { if (App.Me.Updates.Newer != null) App.Browse(Updates.Page); else App.Me.Updates.Check(); };
+            updateButton.Click += delegate
+            {
+                Updates u = App.Me.Updates;
+                if (u.CanInstall) u.Install();
+                else if (u.Newer != null) App.Browse(Updates.Page);
+                else u.Check();
+            };
+            newsButton.Click += delegate { App.Browse(Updates.Page); };
             var now = new StackPanel { Orientation = Orientation.Horizontal };
             now.Children.Add(updateNote);
+            now.Children.Add(newsButton);
             now.Children.Add(updateButton);
             p.Children.Add(Setting(L.T("Version {0}", Updates.Current), null, now));
             return p;
@@ -483,7 +519,9 @@ namespace HaTaskbar
         {
             Updates u = App.Me.Updates;
             updateNote.Text = u.Note;
-            updateButton.Content = u.Newer != null ? L.T("Herunterladen") : L.T("Jetzt prüfen");
+            newsButton.Visibility = u.CanInstall ? Visibility.Visible : Visibility.Collapsed;
+            newsButton.IsEnabled = !u.Busy;
+            updateButton.Content = u.CanInstall ? L.T("Jetzt installieren") : u.Newer != null ? L.T("Herunterladen") : L.T("Jetzt prüfen");
             updateButton.IsEnabled = !u.Busy;
         }
 
@@ -534,7 +572,11 @@ namespace HaTaskbar
             Later();
         }
 
-        void ShowHomes() { foreach (HomePanel h in homes.Children.OfType<HomePanel>()) h.ShowStatus(); }
+        void ShowHomes()
+        {
+            foreach (HomePanel h in homes.Children.OfType<HomePanel>()) h.ShowStatus();
+            Welcome();
+        }
 
         // ---------- Bausteine ----------
 
@@ -666,7 +708,7 @@ namespace HaTaskbar
         void BuildItems()
         {
             items.Children.Clear();
-            if (cfg.Items.Count == 0) items.Children.Add(Wrap(L.T("Noch keine Werte. Suche oben nach einer Entität und füge sie hinzu.")));
+            if (cfg.Items.Count == 0) items.Children.Add(Wrap(L.T("Noch keine Werte. Suche oben nach einem Gerät oder klicke auf „Vorschläge“.")));
             for (int n = 0; n < cfg.Items.Count; n++) items.Children.Add(ItemRow(cfg.Items[n], n));
         }
 
@@ -903,9 +945,41 @@ namespace HaTaskbar
             Later();
         }
 
+        int asked;
+
+        async void Ideas()
+        {
+            search.Clear();
+            find.Stop();
+            int mine = ++asked;
+            results.Children.Clear();
+            results.Children.Add(Wrap(L.T("Suche passende Geräte …")));
+            string err = null;
+            List<KeyValuePair<string, EntityState>> found = null;
+            var rooms = new Dictionary<string, string>();
+            try { rooms = await App.Me.Hub.Rooms(); }
+            catch (Exception) { }  // geht auch ohne Raeume
+            try { found = await App.Me.Hub.GetAll(); }
+            catch (Exception e) { err = e.Message; }
+            if (mine != asked) return;  // inzwischen sucht der Benutzer selbst
+            results.Children.Clear();
+            if (err != null) { results.Children.Add(Wrap(L.T("Suche nicht möglich: ") + err)); return; }
+            results.Children.Add(new Suggest(cfg.Items.Count == 0, found, rooms, take =>
+            {
+                results.Children.Clear();
+                if (take.Count == 0) return;
+                cfg.Items.AddRange(take);
+                foreach (Item i in take) cfg.PutInto(i, App.Me.Hub.Place(i.Entity));
+                BuildGroups();
+                BuildItems();
+                Later();
+            }));
+        }
+
         async void Search()
         {
             string q = search.Text.Trim();
+            asked++;
             results.Children.Clear();
             if (q.Length < 2) return;
             string err = null;

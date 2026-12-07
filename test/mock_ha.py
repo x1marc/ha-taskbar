@@ -40,6 +40,11 @@ S["light.kuche_deckenlicht"]["a"]["supported_color_modes"] = ["onoff"]
 for _i, _v in S.items():
     if _v["a"].get("unit_of_measurement") and _i != "sensor.temperatur_bad_temperature":
         _v["a"]["state_class"] = "measurement"
+    _c = {"°C": "temperature", "W": "power", "ppm": "carbon_dioxide"}.get(_v["a"].get("unit_of_measurement"))
+    if _c: _v["a"]["device_class"] = _c
+S["weather.forecast_home"] = {"s": "cloudy", "a": {"friendly_name": "Forecast Home", "temperature": 3.4, "temperature_unit": "°C"}}
+S["sensor.nas_cpu"] = {"s": "51", "a": {"friendly_name": "NAS CPU", "unit_of_measurement": "°C", "device_class": "temperature"}}
+S["sensor.relais_temperatur"] = {"s": "44", "a": {"friendly_name": "Relais Temperatur", "unit_of_measurement": "°C", "device_class": "temperature"}}  # Diagnose
 S["camera.test"] = {"s": "idle", "a": {"friendly_name": "Testkamera", "entity_picture": "/api/camera_proxy/camera.test?token=abc"}}
 S["camera.kaputt"] = {"s": "idle", "a": {"friendly_name": "Kaputte Kamera", "entity_picture": "/api/camera_proxy/camera.kaputt?token=abc"}}
 # meldet Video, kann es aber nicht starten
@@ -180,7 +185,7 @@ class H(BaseHTTPRequestHandler):
             if t == "config/device_registry/list":
                 r = [{"id": "d1", "area_id": "wohnen"}, {"id": "d2", "area_id": None}]
             if t == "config/entity_registry/list_for_display":
-                r = {"entity_categories": {}, "entities": [{"ei": "light.wand", "di": "d1"}, {"ei": "light.ambientelicht", "di": "d1", "ai": "kueche"}, {"ei": "media_player.radio", "ai": "kueche"}, {"ei": "lock.haustuer", "di": "d2"}]}
+                r = {"entity_categories": {}, "entities": [{"ei": "light.wand", "di": "d1"}, {"ei": "light.ambientelicht", "di": "d1", "ai": "kueche"}, {"ei": "media_player.radio", "ai": "kueche"}, {"ei": "lock.haustuer", "di": "d2"}, {"ei": "sensor.temperatur_schlafzimmer_temperature", "ai": "wohnen"}, {"ei": "sensor.relais_temperatur", "ai": "wohnen", "ec": 1}]}
             if t == "get_states":
                 r = [{"entity_id": i, "state": v["s"], "attributes": v["a"]} for i, v in S.items()]
             self.tx({"id": m["id"], "type": "result", "success": True, "result": r})

@@ -13,8 +13,9 @@ namespace HaTaskbar
     public static class Native
     {
         public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
-        [StructLayout(LayoutKind.Sequential)]
-        public struct MONITORINFO { public int Size; public RECT Monitor, Work; public uint Flags; }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct MONITORINFO { public int Size; public RECT Monitor, Work; public uint Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device; }
+        [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
@@ -28,7 +29,9 @@ namespace HaTaskbar
         [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
-        [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
+        [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT p, uint f);
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
         [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint a, uint b, IntPtr m, WinEventProc p, uint pid, uint tid, uint f);
         [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr h);
         [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint Size, Time; }
@@ -70,8 +73,48 @@ namespace HaTaskbar
         [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
     }
 
+    // Taskleiste auf einem weiteren Bildschirm. Es gibt sie nur, wenn Windows sie auf allen Anzeigen zeigt.
+    public class SideBar
+    {
+        public IntPtr Handle;
+        public string Id;     // Nummer, die Windows dem Bildschirm gibt
+        public string Label;
+    }
+
     public static class Taskbar
     {
+        const string Side = "Shell_SecondaryTrayWnd";
+
+        public static Native.MONITORINFO Screen(IntPtr window)
+        {
+            var mi = new Native.MONITORINFO { Size = Marshal.SizeOf(typeof(Native.MONITORINFO)) };
+            Native.GetMonitorInfo(Native.MonitorFromWindow(window, 2), ref mi);
+            return mi;
+        }
+
+        public static List<SideBar> Others()
+        {
+            var list = new List<SideBar>();
+            RECT main = Screen(Handle()).Monitor;
+            for (IntPtr h = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, Side, null); h != IntPtr.Zero; h = Native.FindWindowEx(IntPtr.Zero, h, Side, null))
+            {
+                Native.MONITORINFO mi = Screen(h);
+                string id = new string((mi.Device ?? "").Where(char.IsDigit).ToArray());
+                RECT m = mi.Monitor;
+                string label = m.L >= main.R ? L.T("Bildschirm {0} (rechts)", id) : m.R <= main.L ? L.T("Bildschirm {0} (links)", id)
+                    : m.B <= main.T ? L.T("Bildschirm {0} (oben)", id) : L.T("Bildschirm {0} (unten)", id);
+                list.Add(new SideBar { Handle = h, Id = id, Label = label });
+            }
+            return list;
+        }
+
+        public static IntPtr MouseScreen()
+        {
+            Native.POINT p;
+            Native.GetCursorPos(out p);
+            return Native.MonitorFromPoint(p, 2);
+        }
+
         public static IntPtr Handle() { return Native.FindWindow("Shell_TrayWnd", null); }
 
         // Deckt das Vordergrundfenster den ganzen Monitor der Taskleiste ab (Spiel, Video)?
@@ -83,13 +126,13 @@ namespace HaTaskbar
             Native.GetClassName(f, cls, 128);
             string c = cls.ToString();
             // Desktop, Startmenue, Suche, Alt+Tab und Benachrichtigungen sind auch bildschirmfuellend
-            if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Windows.UI.Core.CoreWindow" ||
+            if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == Side || c == "Windows.UI.Core.CoreWindow" ||
                 c == "XamlExplorerHostIslandWindow" || c == "ForegroundStaging") return false;
             IntPtr mon = Native.MonitorFromWindow(bar, 2);
             if (Native.MonitorFromWindow(f, 2) != mon) return false;
-            var mi = new Native.MONITORINFO { Size = Marshal.SizeOf(typeof(Native.MONITORINFO)) };
+            Native.MONITORINFO mi = Screen(bar);
             RECT r;
-            if (!Native.GetMonitorInfo(mon, ref mi) || !Native.GetWindowRect(f, out r)) return false;
+            if (!Native.GetWindowRect(f, out r)) return false;
             // Maximierte Fenster ragen bei automatisch ausgeblendeter Leiste ueber den Rand: nicht als Vollbild werten
             return r.L == mi.Monitor.L && r.T == mi.Monitor.T && r.R == mi.Monitor.R && r.B == mi.Monitor.B;
         }
@@ -107,24 +150,43 @@ namespace HaTaskbar
         {
             RECT b, t;
             Native.GetWindowRect(bar, out b);
+            var cls = new StringBuilder(128);
+            Native.GetClassName(bar, cls, 128);
+            bool side = cls.ToString() == Side;  // dort sind Uhr und Symbole auch nur Knoepfe, ohne eigenes Fenster
             IntPtr tray = Native.FindWindowEx(bar, IntPtr.Zero, "TrayNotifyWnd", null);
-            int end = tray != IntPtr.Zero && Native.GetWindowRect(tray, out t) && t.L > b.L ? t.L : b.R - 350;
+            int end = side ? b.R : tray != IntPtr.Zero && Native.GetWindowRect(tray, out t) && t.L > b.L ? t.L : b.R - 350;
 
             var req = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
             req.Add(AutomationElement.BoundingRectangleProperty);
+            req.Add(AutomationElement.AutomationIdProperty);
             var used = new List<KeyValuePair<int, int>>();
+            var rects = new List<System.Windows.Rect>();
             AutomationElement root = AutomationElement.FromHandle(bar);  // vor Activate(), sonst nicht durchsuchbar
+            System.Windows.Rect whole = root.Current.BoundingRectangle;
             using (req.Activate())
             {
-                var found = root.FindAll(TreeScope.Descendants,
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+                var found = root.FindAll(TreeScope.Descendants, new OrCondition(
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "TaskbarFrame")));
                 foreach (AutomationElement e in found)
                 {
                     var r = e.Cached.BoundingRectangle;
-                    if (r.IsEmpty || r.Width < 2 || r.Left >= end) continue;
-                    used.Add(new KeyValuePair<int, int>((int)r.Left, (int)Math.Ceiling(r.Right)));
+                    if (r.IsEmpty || r.Width < 2) continue;
+                    if (e.Cached.AutomationId == "TaskbarFrame") whole = r;
+                    else rects.Add(r);
                 }
             }
+            // Bei anderer Skalierung als auf dem Hauptbildschirm rechnet Windows Fenstermasse fuer uns um, diese hier aber nicht
+            double zoom = whole.IsEmpty || whole.Width < 1 ? 1 : (b.R - b.L) / whole.Width;
+            double from = zoom == 1 ? b.L : whole.Left;
+            foreach (var r in rects)
+            {
+                int l = (int)(b.L + (r.Left - from) * zoom), right = (int)Math.Ceiling(b.L + (r.Right - from) * zoom);
+                if (l < end) used.Add(new KeyValuePair<int, int>(l, right));
+            }
+            // Keine Uhr gefunden: ihren Platz trotzdem frei lassen
+            int unit = b.B - b.T;
+            if (side && !used.Any(u => u.Value > b.R - 5 * unit && u.Value - u.Key > unit / 2)) end = b.R - 4 * unit;
             var gaps = new List<KeyValuePair<int, int>>();
             if (used.Count == 0) return gaps;  // Leiste gerade im Aufbau
             int x = b.L;
