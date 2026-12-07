@@ -454,7 +454,6 @@ namespace HaTaskbar
             { "Weiteres Home Assistant hinzufügen", "Add another Home Assistant" },
             { "Der PC meldet sich nur bei „{0}“.", "The PC reports to “{0}” only." },
             { "Zum Beispiel in der Ferienwohnung oder bei den Eltern. Seine Werte stehen neben deinen, mit eigener Überschrift.", "For example in your holiday home or at your parents’. Its values appear alongside yours, under their own heading." },
-            { "Gefällt dir die App?", "Do you like the app?" },
-            { "Sie ist und bleibt kostenlos. Wenn du magst, kannst du mir einen Kaffee ausgeben.", "It is free and will stay free. If you like, you can buy me a coffee." } };
+            { "Die App ist und bleibt kostenlos. Wenn sie dir gefällt, kannst du mir einen Kaffee ausgeben.", "The app is free and will stay free. If you like it, you can buy me a coffee." } };
     }
 }

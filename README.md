@@ -4,6 +4,8 @@
 
 Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste und steuert Lichter, Heizung, Rollläden, Musik und mehr. Eine einzelne EXE, nichts zu installieren. Oberfläche auf Deutsch und Englisch.
 
+<a href="https://buymeacoffee.com/x1marc"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="36"></a>
+
 ![Anzeige in der Taskleiste](bilder/leiste.png)
 
 | Aufklappfenster | Kamera und Alarm |
@@ -168,7 +170,5 @@ Testen ohne echtes Home Assistant: `py test\mock_ha.py`, dann in den Einstellung
 ---
 
 Privates Projekt, nicht mit Home Assistant oder der Open Home Foundation verbunden. Fehler und Wünsche gern unter [Issues](../../issues).
-
-Die App ist und bleibt kostenlos. Wenn sie dir gefällt, kannst du mir [einen Kaffee ausgeben](https://buymeacoffee.com/x1marc).
 
 Lizenz: [MIT](LICENSE)

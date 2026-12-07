@@ -54,7 +54,7 @@ namespace HaTaskbar
         public SettingsWindow()
         {
             Title = L.T("HA Taskleiste – Einstellungen");
-            Width = 800; Height = Math.Min(760, SystemParameters.WorkArea.Height); MinWidth = 720; MinHeight = 420;
+            Width = 800; Height = Math.Min(760, SystemParameters.WorkArea.Height); MinWidth = 790; MinHeight = 420;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontFamily = App.Ui; FontSize = 14;
             UseLayoutRounding = true;
@@ -71,7 +71,10 @@ namespace HaTaskbar
             tabs.Items.Add(Tab(L.T("Sicherung"), Backup()));
             tabs.Items.Add(Tab(L.T("Verbindung"), Connection()));
             tabs.SelectedIndex = !App.Me.Hub.LoggedIn ? tabs.Items.Count - 1 : 0;
-            Content = tabs;
+            var page = new Grid();
+            page.Children.Add(tabs);
+            page.Children.Add(Coffee());
+            Content = page;
 
             search.TextChanged += delegate { find.Stop(); find.Start(); };
             find.Tick += delegate { find.Stop(); Search(); };
@@ -107,6 +110,22 @@ namespace HaTaskbar
             Width = old.RestoreBounds.Width; Height = old.RestoreBounds.Height;
             WindowState = old.WindowState;
             tabs.SelectedIndex = old.tabs.SelectedIndex;
+        }
+
+        // Rechts neben den Reitern. Nur hier, nie als Einblendung.
+        static Button Coffee()
+        {
+            TextBlock cup = App.IconText("\uEC32", 15, "Warn");
+            cup.Margin = new Thickness(0, 0, 6, 0);
+            var s = new StackPanel { Orientation = Orientation.Horizontal };
+            s.Children.Add(cup);
+            s.Children.Add(App.Text("Buy me a coffee", 13, "Dim"));
+            var b = new Button { Content = s, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Padding = new Thickness(6, 4, 6, 4),
+                ToolTip = L.T("Die App ist und bleibt kostenlos. Wenn sie dir gefällt, kannst du mir einen Kaffee ausgeben.") };
+            b.SetResourceReference(StyleProperty, "Quiet");
+            AutomationProperties.SetName(b, "Buy me a coffee");
+            b.Click += delegate { App.Browse("https://buymeacoffee.com/x1marc"); };
+            return b;
         }
 
         // ---------- Reiter ----------
@@ -457,11 +476,6 @@ namespace HaTaskbar
             now.Children.Add(updateNote);
             now.Children.Add(updateButton);
             p.Children.Add(Setting(L.T("Version {0}", Updates.Current), null, now));
-            // Nur hier ganz unten, nirgends sonst und nie von selbst
-            var coffee = new Button { Content = "Buy me a coffee", ToolTip = "buymeacoffee.com/x1marc" };
-            coffee.SetResourceReference(StyleProperty, "Quiet");
-            coffee.Click += delegate { App.Browse("https://buymeacoffee.com/x1marc"); };
-            p.Children.Add(Setting(L.T("Gefällt dir die App?"), L.T("Sie ist und bleibt kostenlos. Wenn du magst, kannst du mir einen Kaffee ausgeben."), coffee));
             return p;
         }
 
