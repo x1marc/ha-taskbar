@@ -226,7 +226,7 @@ namespace HaTaskbar
         }
 
         // Windows vermerkt je Programm Beginn und Ende des Zugriffs; Ende 0 heisst: laeuft noch
-        static bool InUse(string device)
+        public static bool InUse(string device)
         {
             using (var root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\" + device))
             {

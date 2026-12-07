@@ -56,7 +56,7 @@ Bis Version 1.15.1 hieß die App HA Taskleiste. So behältst du deine Einstellun
 | Aktion | Wirkung |
 |---|---|
 | Linksklick | Aufklappfenster mit allen Werten und Schaltern. Je Wert einstellbar: Gerät direkt schalten |
-| Rechtsklick | Einstellungen, Schnellsuche, linke/rechte Seite, Autostart, Beenden |
+| Rechtsklick | Einstellungen, Schnellsuche, Nachrichten, nicht stören, linke/rechte Seite, Autostart, Beenden |
 | Strg+Alt+H | Aufklappfenster auf und zu (änderbar unter **Tasten**) |
 | Strg+Alt+S | Schnellsuche (änderbar unter **Tasten**) |
 | EXE nochmals starten | Öffnet die Einstellungen |
@@ -83,6 +83,9 @@ Bis Version 1.15.1 hieß die App HA Taskleiste. So behältst du deine Einstellun
 - **Große Kurve**: Im Aufklappfenster mit der Maus über einen Messwert fahren zeigt den Verlauf groß, mit Uhrzeiten sowie tiefstem und höchstem Wert. Steht die Maus auf der kleinen Kurve, zeigt die große Wert und Uhrzeit genau dieser Stelle. Größe oder Aus unter **Aufklappfenster → Große Kurve**, die Wartezeit unter **Große Kurve öffnen nach**, der Zeitraum unter **Verlaufskurven**. Werte mit ausgeschalteter Kurve haben auch keine große.
 - **Kurvenfarbe**: für alle unter **Aufklappfenster → Farbe der Kurven**, einzeln unter **Werte → Mehr → Kurvenfarbe**.
 - **Warnung und Alarm**: Unter **Werte → Mehr** hat jeder Wert zwei Stufen, beide freiwillig. Beispiel CO₂: **Warnen ab** 1000, **Alarm ab** 1500. Ein Alarm hat eine eigene Farbe, einen Ton, erscheint auch bei Vollbild und bleibt bis zum Anklicken stehen. Farbe, Ton und Dauer stehen unter **Verhalten**. Besteht ein Alarm schon beim Start der App, wird er gemeldet, eine Warnung nicht.
+- **Nachrichten nachlesen**: Die Glocke unten im Aufklappfenster zeigt, wie viele Nachrichten, Warnungen und Alarme du noch nicht gesehen hast. Ein Klick öffnet die Liste der letzten 50. Dort steht auch, was während Vollbild kam. Die Liste bleibt nur im Arbeitsspeicher und ist nach einem Neustart der App leer.
+- **Nicht stören**: für 1 Stunde, 3 Stunden oder bis du es beendest, über die Glocke oder per Rechtsklick (1 Stunde). Nachrichten, Warnungen und Kamerabilder nach einem Auslöser stehen dann nur in der Liste, danach nennt ein Hinweis ihre Anzahl. Alarme und Nachrichten mit `importance: high` erscheinen trotzdem. **Verhalten → Nicht stören bei Besprechungen** (anfangs aus) macht das von selbst, solange ein Programm Mikrofon oder Kamera benutzt. Ein Neustart der App beendet „Nicht stören“.
+- **Energiebild** (anfangs aus): zeigt oben im Aufklappfenster, wie viel Strom von der Solaranlage kommt, was das Haus braucht und was aus dem Netz kommt oder hineingeht. Beim Einschalten unter **Aufklappfenster → Energiebild** übernimmt die App die Leistungswerte aus dem Energie-Dashboard von Home Assistant, du kannst sie auch selbst wählen. Den Verbrauch im Haus rechnet sie aus Solar und Netz aus. Ein Akku wird nicht berücksichtigt. Die Tageswerte stammen aus den Zählern im Energie-Dashboard, ohne diese fehlt die Zeile.
 - **Warnfarbe**: für alle unter **Verhalten → Warnfarbe**, einzeln unter **Werte → Mehr → Warnfarbe**. Sie gilt in der Leiste, im Aufklappfenster und für Hinweise.
 - **Sicherung**: speichert alle Einstellungen in einer Datei, ohne Zugangsdaten, und stellt sie wieder her. Anmeldungen, PC-Meldung und, solange du angemeldet bist, die Adressen bleiben dabei unverändert. Auf einem anderen PC meldest du dich bei jedem System neu an. Der Stand vor dem Wiederherstellen liegt in `vor-wiederherstellung.json` neben der EXE.
 - **Wechselnde Werte**: Werte mit dieser Option (unter **Mehr**) teilen sich einen Platz in der Leiste. Mit der Maus darauf bleibt der Wechsel stehen.
@@ -140,7 +143,7 @@ triggers:
 | `timeout` | Anzeigedauer in Sekunden. Ohne Angabe gilt die Einstellung unter **Verhalten** (anfangs 15, mit Knöpfen 60). `0` bleibt bis zum Anklicken. |
 | `actions` | Bis zu drei Knöpfe mit `action` und `title`. `action: URI` mit `uri` öffnet eine Webseite. |
 | `url` | Seite, die sich beim Anklicken öffnet: Pfad in Home Assistant oder Adresse mit http(s) |
-| `importance: high` | Auch bei Vollbild zeigen. Andere Nachrichten warten, bis das Vollbild endet. |
+| `importance: high` | Auch bei Vollbild und „Nicht stören“ zeigen. Andere Nachrichten warten, bis das Vollbild endet. |
 | `sound: none` | Ohne Ton |
 
 Die Anzeigedauer läuft nur, solange jemand am PC ist. Wer zurückkommt, sieht also noch, was inzwischen kam.

@@ -47,7 +47,14 @@ namespace HaTaskbar
         // Nach einem Ausloeser: verschwindet von selbst, aber nicht unter der Maus
         void ShowCamera(Item i)
         {
-            if (IsPinned(i) || Taskbar.FullscreenActive(Taskbar.Handle())) return;
+            if (IsPinned(i)) return;
+            bool quiet = App.Me.Quiet.On;
+            if (quiet || Taskbar.FullscreenActive(Taskbar.Handle()))
+            {
+                Note n = Stack.Record(new Card { Tag = "\u0002" + i.Entity, Title = i.Name ?? i.Entity, Text = L.T("Kamera ausgelöst") });
+                if (quiet) App.Me.Quiet.Hold(n);
+                return;
+            }
             if (camera != null) camera.Close();
             CameraWindow w = camera = NewCamera(i);
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(App.Me.Cfg.CameraSeconds) };
@@ -162,8 +169,10 @@ namespace HaTaskbar
         // Eigener Hinweis der App. Je Titel steht hoechstens einer da.
         public void Show(string title, string text, Item source = null)
         {
-            if (Taskbar.FullscreenActive(Taskbar.Handle())) return;  // nicht ins Spiel oder Video platzen
-            Stack.Add(new Card { Tag = "\u0001" + title, Title = title, Text = text, Seconds = App.Me.Cfg.MessageSeconds.Value, Color = Format.LevelColor(source, 1), Silent = true });
+            // Soft nur bei Warnungen: alles andere antwortet auf etwas, das der Benutzer gerade getan hat
+            var c = new Card { Tag = "\u0001" + title, Title = title, Text = text, Seconds = App.Me.Cfg.MessageSeconds.Value, Color = Format.LevelColor(source, 1), Silent = true, Soft = source != null };
+            if (Taskbar.FullscreenActive(Taskbar.Handle())) Stack.Record(c);  // nicht ins Spiel oder Video platzen
+            else Stack.Add(c);
         }
 
         // Alarm: auch bei Vollbild. Ersetzt die Warnung desselben Werts, eine spaetere Warnung ersetzt ihn aber nicht.

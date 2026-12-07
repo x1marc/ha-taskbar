@@ -20,6 +20,8 @@ namespace HaTaskbar
         public bool Alarm;            // auffaelligerer Ton
         public bool Always;           // auch bei Vollbild
         public bool Silent;
+        public bool Soft;             // bei "Nicht stoeren" nur in die Liste
+        public bool Unlisted;         // nicht in die Liste
         public Action Expired;        // Countdown: {0} im Text zaehlt herunter, danach laeuft das hier. Schliessen bricht ab.
         public readonly List<KeyValuePair<string, Action>> Buttons = new List<KeyValuePair<string, Action>>();
 
@@ -27,12 +29,15 @@ namespace HaTaskbar
         internal TextBlock Body;
         internal int Left;
         internal bool Shown;
+        internal Note Note;
     }
 
     // Stapel von Karten unten rechts. Die Anzeigezeit laeuft nur, solange jemand am PC ist und die Karte sehen kann.
     public class Messages
     {
-        const int MaxShown = 4, MaxWaiting = 50;
+        const int MaxShown = 4, MaxWaiting = 50, MaxList = 50;
+        public readonly List<Note> List = new List<Note>();  // zum Nachlesen, neueste zuerst
+        public event Action Listed;
         readonly List<Card> cards = new List<Card>();
         readonly StackPanel panel = new StackPanel();
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -45,8 +50,32 @@ namespace HaTaskbar
             timer.Tick += delegate { Tick(); };
         }
 
+        // Nur in die Liste, ohne Karte
+        public Note Record(Card c)
+        {
+            // Nachrichten mit Tag ersetzen sich, z. B. ein Fortschritt. Eigene Hinweise (\u0001) sind jedes Mal ein neues Ereignis.
+            if (c.Tag != null && c.Tag[0] != '\u0001') List.RemoveAll(x => x.Tag == c.Tag);
+            var n = new Note { Time = DateTime.Now, Tag = c.Tag, Title = c.Title, Text = c.Text, Link = c.Link, Color = c.Color };
+            List.Insert(0, n);
+            if (List.Count > MaxList) List.RemoveAt(MaxList);
+            Tell();
+            return n;
+        }
+
+        public void ClearList()
+        {
+            List.Clear();
+            Tell();
+        }
+
+        void Tell() { if (Listed != null) Listed(); }
+
         public void Add(Card c)
         {
+            bool hold = c.Soft && !c.Always && App.Me.Quiet.On;
+            if (hold && c.Tag != null && cards.RemoveAll(x => x.Tag == c.Tag) > 0) Update();  // die alte Fassung stuende sonst weiter da
+            if (c.Expired == null && !c.Unlisted) c.Note = Record(c);
+            if (hold) { App.Me.Quiet.Hold(c.Note); return; }
             c.Left = c.Seconds;
             Build(c);
             int old = c.Tag == null ? -1 : cards.FindIndex(x => x.Tag == c.Tag);
@@ -65,12 +94,16 @@ namespace HaTaskbar
         {
             if (tag == null) return;  // sonst traefe es alle Karten ohne Tag
             cards.RemoveAll(c => c.Tag == tag);
+            foreach (Note n in List) if (n.Tag == tag) n.Read = true;  // hat sich erledigt
+            Tell();
             Update();
         }
 
         void Remove(Card c)
         {
             cards.Remove(c);
+            if (c.Note != null) c.Note.Read = true;
+            Tell();
             Update();
         }
 

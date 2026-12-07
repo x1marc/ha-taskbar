@@ -86,6 +86,11 @@ namespace HaTaskbar
         public int CameraWidth { get; set; }
         public double? CameraX { get; set; }     // vom Benutzer gewaehlter Platz, leer = unten rechts
         public double? CameraY { get; set; }
+        public bool QuietMeeting { get; set; }   // nicht stoeren, solange Mikrofon oder Kamera benutzt werden
+        public bool Energy { get; set; }         // Energiebild im Aufklappfenster
+        public List<string> EnergySolar { get; set; }   // Leistung in W oder kW
+        public List<string> EnergyGrid { get; set; }    // Bezug, negativ = Einspeisung
+        public List<string> EnergyExport { get; set; }  // eigener Messwert fuer die Einspeisung, sonst leer
         public bool CameraLive { get; set; }     // Video statt einzelner Bilder
         public int CameraRefresh { get; set; }   // Sekunden zwischen zwei Bildern
         public int CameraSeconds { get; set; }   // Anzeigedauer nach einem Ausloeser
@@ -113,9 +118,11 @@ namespace HaTaskbar
         // Alles, was bei diesem System abonniert werden muss
         public string[] IdsOf(Home h)
         {
-            return Items.Select(i => i.Entity).Concat(Items.Select(i => i.Trigger)).Where(x => !string.IsNullOrEmpty(x) && Hub.HomeId(x) == h.Id)
+            return Items.Select(i => i.Entity).Concat(Items.Select(i => i.Trigger)).Concat(Energy ? Powers.SelectMany(l => l) : new string[0]).Where(x => !string.IsNullOrEmpty(x) && Hub.HomeId(x) == h.Id)
                 .Select(Hub.Plain).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray();
         }
+
+        [ScriptIgnore] public List<string>[] Powers { get { return new[] { EnergySolar, EnergyGrid, EnergyExport }; } }
 
         public Home AddHome()
         {
@@ -129,6 +136,7 @@ namespace HaTaskbar
         {
             More.Remove(h);
             Items.RemoveAll(i => Hub.HomeId(i.Entity) == h.Id);
+            foreach (List<string> l in Powers) l.RemoveAll(id => Hub.HomeId(id) == h.Id);
             foreach (Item i in Items) if (i.Trigger != null && Hub.HomeId(i.Trigger) == h.Id) i.Trigger = null;
             foreach (Hotkey k in Hotkeys) if (k.Entity != null && Hub.HomeId(k.Entity) == h.Id) k.Entity = k.Name = null;
             Groups.RemoveAll(g => g.Name == h.Name && Items.All(i => i.Group != g.Name));  // die beim Hinzufuegen angelegte
@@ -185,6 +193,10 @@ namespace HaTaskbar
             if (c.PcPrograms == null) c.PcPrograms = new List<PcProgram>();
             c.PcPrograms.RemoveAll(x => x == null || string.IsNullOrEmpty(x.Path));
             if (c.Hotkeys == null) c.Hotkeys = new List<Hotkey> { new Hotkey { Mods = 3, Vk = 0x48, Action = "panel" } };  // Strg+Alt+H
+            if (c.EnergySolar == null) c.EnergySolar = new List<string>();
+            if (c.EnergyGrid == null) c.EnergyGrid = new List<string>();
+            if (c.EnergyExport == null) c.EnergyExport = new List<string>();
+            foreach (List<string> l in c.Powers) l.RemoveAll(string.IsNullOrEmpty);
             if (c.Items == null) c.Items = new List<Item>();
             c.Items.RemoveAll(delegate(Item i) { return i == null || string.IsNullOrEmpty(i.Entity); });
             c.Hotkeys.RemoveAll(delegate(Hotkey k) { return k == null; });

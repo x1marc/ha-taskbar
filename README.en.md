@@ -58,7 +58,7 @@ Up to version 1.15.1 the app was called HA Taskleiste. To keep your settings:
 | Action | Effect |
 |---|---|
 | Left-click | Panel with all values and controls. Can be set per value: switch the device directly |
-| Right-click | Settings, quick search, left/right side, autostart, quit |
+| Right-click | Settings, quick search, messages, do not disturb, left/right side, autostart, quit |
 | Ctrl+Alt+H | Opens and closes the panel (can be changed under **Hotkeys**) |
 | Ctrl+Alt+S | Quick search (can be changed under **Hotkeys**) |
 | Start the EXE again | Opens the settings |
@@ -90,6 +90,9 @@ What you can control in the panel. Only buttons the device supports are shown:
 - **Cameras**: Choose between live video and a fixed interval under **Panel → Refresh camera image**. Live video has no sound, takes a few seconds to start and runs about 3 to 4 seconds behind. You can move an open image and resize it by its edge. Under **Values → More → Pop up on** you can pick a trigger (doorbell, motion) that shows the image by itself.
 - **Large chart**: Hover over a reading to see its history with times and the lowest and highest value. Move along the small chart to read value and time at any point. Size, delay, time range and colors are under **Panel**.
 - **Warning and alarm**: Under **Values → More** every value has two optional levels. Example for CO₂: **Warn from** 1000, **Alarm from** 1500. An alarm has its own color and sound, also appears in full screen and stays until you click it. Notices appear at most every 10 minutes per value and level.
+- **Read messages later**: The bell at the bottom of the panel shows how many messages, warnings and alarms you have not seen yet. A click opens the list of the last 50, including those that arrived during full screen. The list is only kept in memory and is empty after the app restarts.
+- **Do not disturb**: for 1 hour, 3 hours or until you end it, via the bell or by right-click (1 hour). Messages, warnings and camera images after a trigger then only go to the list, and afterwards a notice tells you how many there were. Alarms and messages with `importance: high` still appear. **Behavior → Do not disturb during meetings** (off at first) does this by itself while a program uses the microphone or camera. Restarting the app ends do not disturb.
+- **Energy picture** (off at first): shows at the top of the panel how much power the solar system delivers, what the house uses and what comes from or goes to the grid. When you switch it on under **Panel → Energy picture**, the app takes the power sensors from the Home Assistant energy dashboard; you can also choose them yourself. It calculates the house consumption from solar and grid. A battery is not taken into account. The daily totals come from the meters in the energy dashboard; without them the line is left out.
 - **More options per value** under **Values → More**: icon, color, attribute instead of state, decimals, unit, show only on warning or alarm, hide in the panel, rotate several values in one place.
 - **Backup**: Saves all settings in one file, without credentials, and restores them. While you are signed in, your addresses stay as they are. On another PC you sign in to each system again.
 - **New versions**: The app asks GitHub shortly after startup and then once a day, and tells you once about each new version. **Install now** downloads it, compares the file with the checksum from GitHub, replaces the old one and restarts. Your settings are kept. Without your click the app never downloads or replaces anything. Versions up to 1.15.1 cannot do this yet, see [Moving from HA Taskleiste](#moving-from-ha-taskleiste). No data from your Home Assistant is sent. Switch it off under **Behavior → Report new versions**.
@@ -136,7 +139,7 @@ triggers:
 | `timeout` | Seconds on screen. Without it, the setting under **Behavior** applies (initially 15, with buttons 60). `0` stays until clicked. |
 | `actions` | Up to three buttons with `action` and `title`. `action: URI` with `uri` opens a web page. |
 | `url` | Page to open on click: a path in Home Assistant or an http(s) address |
-| `importance: high` | Show in full screen too. Other messages wait until full screen ends. |
+| `importance: high` | Show in full screen and during do not disturb too. Other messages wait until full screen ends. |
 | `sound: none` | No sound |
 
 ### Commands

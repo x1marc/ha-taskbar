@@ -34,6 +34,7 @@ namespace HaTaskbar
         readonly Config cfg = App.Me.Cfg;
         readonly StackPanel keys = new StackPanel();
         readonly StackPanel programs = new StackPanel();
+        readonly StackPanel energy = new StackPanel();
         readonly TextBlock pcNote = App.Text("", 13, "Dim");
         readonly TextBlock updateNote = App.Text("", 13, "Dim");
         readonly Button updateButton = new Button(), newsButton = new Button { Content = L.T("Was ist neu?"), Margin = new Thickness(0, 0, 8, 0) };
@@ -204,6 +205,16 @@ namespace HaTaskbar
             p.Children.Add(Setting(L.T("Große Kurve öffnen nach"), L.T("So lange muss die Maus auf dem Messwert stehen"), PickInt(Delays, cfg.ChartDelay.Value, v => cfg.ChartDelay = v)));
             p.Children.Add(Setting(L.T("Farbe der Kurven"), L.T("Gilt für alle Werte ohne eigene Farbe. Einzeln einstellbar unter Werte → Mehr."), new ColorChoice(cfg.ChartColor, L.T("Standard"), () => "Accent", v => { cfg.ChartColor = v; Later(); })));
 
+            p.Children.Add(Setting(L.T("Energiebild"), L.T("Zeigt oben im Aufklappfenster, wie viel Strom von der Solaranlage kommt, was das Haus braucht und was aus dem Netz kommt oder hineingeht."),
+                Switch(cfg.Energy, v =>
+                {
+                    cfg.Energy = v;
+                    BuildEnergy("");
+                    if (v && cfg.Powers.All(l => l.Count == 0)) TakeEnergy();
+                })));
+            p.Children.Add(energy);
+            BuildEnergy("");
+
             Slider size = cameraSize;
             size.Maximum = Math.Max(600, Math.Min(1600, SystemParameters.WorkArea.Width - 40));
             size.Value = cfg.CameraWidth;
@@ -246,6 +257,62 @@ namespace HaTaskbar
             groups.Margin = new Thickness(0, 8, 0, 0);
             p.Children.Add(groups);
             return p;
+        }
+
+        // ---------- Energiebild ----------
+
+        void BuildEnergy(string note)
+        {
+            energy.Children.Clear();
+            if (!cfg.Energy) return;
+            var take = new Button { Content = L.T("Übernehmen") };
+            take.Click += delegate { take.IsEnabled = false; TakeEnergy(); };
+            energy.Children.Add(Setting(L.T("Aus dem Energie-Dashboard"), L.T("Übernimmt Solar und Netz so, wie sie in Home Assistant unter Energie eingetragen sind."), take));
+            if (note != "") energy.Children.Add(Wrap(note));
+            else if (!EnergyView.Ready(cfg)) energy.Children.Add(Wrap(L.T("Das Bild erscheint, sobald Solar und Netz ausgewählt sind.")));
+            AddPowers(L.T("Solar"), L.T("Leistung deiner Solaranlage oder deines Balkonkraftwerks"), cfg.EnergySolar);
+            AddPowers(L.T("Netz"), L.T("Leistung am Stromzähler. Wird sie beim Einspeisen negativ, genügt dieser Messwert."), cfg.EnergyGrid);
+            AddPowers(L.T("Einspeisung"), L.T("Nur nötig, wenn der Messwert beim Netz nie negativ wird"), cfg.EnergyExport);
+        }
+
+        void AddPowers(string title, string hint, List<string> ids)
+        {
+            var add = new Button { Content = L.T("Hinzufügen …") };
+            add.Click += delegate
+            {
+                var d = new EntityDialog(this, title, new[] { "sensor" }, s => { string u = s.A("unit_of_measurement"); return u == "W" || u == "kW" || u == "MW"; });
+                if (d.ShowDialog() != true || ids.Contains(d.Entity)) return;
+                ids.Add(d.Entity);
+                BuildEnergy("");
+                Later();
+            };
+            energy.Children.Add(Setting(title, hint, add));
+            foreach (string one in ids)
+            {
+                string id = one;
+                var d = new DockPanel();
+                AddRight(d, "✕", L.T("{0} entfernen", App.Me.Hub.Label(id)), true, delegate { ids.Remove(id); BuildEnergy(""); Later(); });
+                d.Children.Add(App.Text(App.Me.Hub.Label(id), 13, "Dim"));
+                energy.Children.Add(d);
+            }
+        }
+
+        async void TakeEnergy()
+        {
+            string note = L.T("Im Energie-Dashboard sind keine Leistungswerte für Solar und Netz eingetragen. Wähle sie hier aus.");
+            foreach (HaClient c in App.Me.Hub.All.Where(x => x.Connection != null).ToList())
+            {
+                EnergySources found = null;
+                try { found = await EnergySources.Load(c); }
+                catch (Exception) { }  // dort ist kein Energie-Dashboard eingerichtet
+                if (found == null || found.Solar.Count + found.Grid.Count == 0) continue;
+                if (found.Solar.Count > 0) cfg.EnergySolar = found.Solar;
+                if (found.Grid.Count > 0) { cfg.EnergyGrid = found.Grid; cfg.EnergyExport = new List<string>(); }  // dort ist Einspeisung immer negativ
+                note = EnergyView.Ready(cfg) ? L.T("Übernommen.") : L.T("Nur zum Teil übernommen. Wähle den Rest hier aus.");
+                break;
+            }
+            BuildEnergy(note);
+            Later();
         }
 
         // ---------- Gruppen ----------
@@ -539,6 +606,8 @@ namespace HaTaskbar
             p.Children.Add(Setting(L.T("Alarm anzeigen für"), null, PickInt(Stays, cfg.AlarmSeconds, v => cfg.AlarmSeconds = v)));
             p.Children.Add(Setting(L.T("Benachrichtigungen anzeigen für"), L.T("Gilt für Warnungen und Nachrichten aus Home Assistant. Mit der Maus darauf bleiben sie stehen."), PickInt(Stays, cfg.MessageSeconds.Value, v => cfg.MessageSeconds = v)));
             p.Children.Add(Setting(L.T("Mit Knöpfen anzeigen für"), L.T("Für Nachrichten, auf die du antworten kannst"), PickInt(Stays, cfg.ButtonSeconds.Value, v => cfg.ButtonSeconds = v)));
+            p.Children.Add(Setting(L.T("Nicht stören bei Besprechungen"), L.T("Solange ein Programm Mikrofon oder Kamera benutzt, stehen Nachrichten und Warnungen nur in der Liste hinter der Glocke im Aufklappfenster. Alarme erscheinen trotzdem."),
+                Switch(cfg.QuietMeeting, v => cfg.QuietMeeting = v)));
             p.Children.Add(Setting(L.T("Neue Versionen melden"), L.T("Fragt beim Start und dann einmal am Tag bei GitHub nach. Daten aus deinem Home Assistant gehen dabei nicht mit."),
                 Switch(!cfg.NoUpdateCheck, v => { cfg.NoUpdateCheck = !v; if (v) App.Me.Updates.Check(); })));
             updateNote.Margin = new Thickness(0, 0, 12, 0);

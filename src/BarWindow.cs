@@ -331,6 +331,12 @@ namespace HaTaskbar
             flyout.Activate();
         }
 
+        public void News()
+        {
+            if (flyout == null) Panel();
+            if (flyout != null) flyout.ShowNews(true);
+        }
+
         async void RunKey(Hotkey k)
         {
             if (k.Action == "ha") { App.Me.OpenHa(); return; }
@@ -348,7 +354,11 @@ namespace HaTaskbar
             var m = new ContextMenu();
             if (App.Me.Cfg.Click == "ha" && App.Me.Cfg.Items.Count > 0) Add(m, L.T("Werte anzeigen"), false, Panel);
             if (!Empty) Add(m, L.T("Schnellsuche …"), false, App.Me.OpenSearch);
+            if (!Empty) Add(m, L.T("Nachrichten …"), false, News);
             foreach (var door in App.Me.Doors()) Add(m, door.Key, false, door.Value);
+            Quiet quiet = App.Me.Quiet;
+            if (quiet.Manual) Add(m, quiet.Text, true, delegate { quiet.Set(null); });
+            else Add(m, L.T("1 Stunde nicht stören"), false, delegate { quiet.Set(TimeSpan.FromHours(1)); });
             Add(m, L.T("Einstellungen …"), false, App.Me.OpenSettings);
             m.Items.Add(new Separator());
             Add(m, L.T("Rechts anzeigen"), App.Me.Cfg.Side == "right", delegate

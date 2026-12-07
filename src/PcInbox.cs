@@ -59,7 +59,7 @@ namespace HaTaskbar
             {
                 Tag = Tag(data), Title = title, Text = text,
                 Link = Link(Str(data, "url", 2000) ?? Str(data, "clickAction", 2000)),
-                Always = Str(data, "importance", 20) == "high",
+                Always = Str(data, "importance", 20) == "high", Soft = true,
                 Silent = cfg.PcSilent || Str(data, "sound", 200) == "none"
             };
             object list;

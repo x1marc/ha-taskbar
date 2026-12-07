@@ -92,7 +92,7 @@ namespace HaTaskbar
 
         void Tell(string text, bool install)
         {
-            var c = new Card { Tag = "\u0001update", Title = "HA Taskbar", Text = text, Seconds = 60, Silent = true };
+            var c = new Card { Tag = "\u0001update", Title = "HA Taskbar", Text = text, Seconds = 60, Silent = true, Soft = install };
             if (install && CanInstall) c.Buttons.Add(new KeyValuePair<string, Action>(L.T("Jetzt installieren"), Install));
             c.Buttons.Add(new KeyValuePair<string, Action>(install && CanInstall || Newer == null ? L.T("Was ist neu?") : L.T("Herunterladen"), () => App.Browse(Page)));
             App.Me.Notifier.Stack.Add(c);

@@ -13,7 +13,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskbar")]
-[assembly: AssemblyVersion("1.17.0.0")]
+[assembly: AssemblyVersion("1.18.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
@@ -32,6 +32,7 @@ namespace HaTaskbar
         SettingsWindow settings;
         bool? light;
         public readonly Notifier Notifier = new Notifier();
+        public readonly Quiet Quiet = new Quiet();
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "HATaskbar", OldName = "HATaskleiste";  // so hiess die App bis 1.15.1
@@ -114,13 +115,16 @@ namespace HaTaskbar
             Bars[0].Off = want != null && want != "all" && others.Count > 0;
         }
 
-        // Per Tastenkuerzel: auf dem Bildschirm mit der Maus, wenn dort eine Anzeige ist
-        public void TogglePanel()
+        // Auf dem Bildschirm mit der Maus, wenn dort eine Anzeige ist
+        BarWindow Near()
         {
             IntPtr screen = Taskbar.MouseScreen();
             List<BarWindow> on = Bars.Where(b => !b.Off).ToList();
-            (Bars.FirstOrDefault(b => b.PanelOpen) ?? on.FirstOrDefault(b => b.IsOn(screen)) ?? on[0]).Panel();
+            return Bars.FirstOrDefault(b => b.PanelOpen) ?? on.FirstOrDefault(b => b.IsOn(screen)) ?? on[0];
         }
+
+        public void TogglePanel() { Near().Panel(); }
+        public void OpenNews() { Near().News(); }
 
         void RebuildBars() { foreach (BarWindow b in Bars) b.Rebuild(); }
 
