@@ -29,6 +29,12 @@ You need Windows 11 (64-bit) and a Home Assistant that the PC can reach.
 
 The EXE is not signed, so Windows may warn you on first start ("Windows protected your PC"). If you would rather not trust the file, [build it yourself](#build-it-yourself). That needs no installation either.
 
+Releases after 1.15.1 are built by GitHub from the published code, which it confirms with an [attestation](../../attestations). You can check a downloaded file with the [GitHub CLI](https://cli.github.com):
+
+```powershell
+gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
+```
+
 ## Set up
 
 1. Start `HATaskleiste.exe`. The settings open the first time.

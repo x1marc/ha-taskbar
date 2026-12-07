@@ -29,6 +29,12 @@ Du brauchst Windows 11 (64 Bit) und ein Home Assistant, das der PC erreicht.
 
 Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („Der Computer wurde durch Windows geschützt“). Wer der Datei nicht vertrauen möchte, [baut sie selbst](#selbst-bauen); dafür ist nichts zu installieren.
 
+Versionen nach 1.15.1 baut GitHub selbst aus dem veröffentlichten Code und bestätigt das mit einem [Herkunftsnachweis](../../attestations). Prüfen lässt sich eine geladene Datei mit der [GitHub CLI](https://cli.github.com):
+
+```powershell
+gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
+```
+
 ## Einrichten
 
 1. `HATaskleiste.exe` starten. Beim ersten Mal öffnen sich die Einstellungen.
