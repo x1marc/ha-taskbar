@@ -13,7 +13,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskbar")]
-[assembly: AssemblyVersion("1.18.0.0")]
+[assembly: AssemblyVersion("1.18.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
