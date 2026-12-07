@@ -12,7 +12,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("HA Taskleiste")]
+[assembly: AssemblyTitle("HA Taskbar")]
 [assembly: AssemblyVersion("1.16.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
@@ -34,19 +34,25 @@ namespace HaTaskbar
         public readonly Notifier Notifier = new Notifier();
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunName = "HATaskleiste";
+        const string RunName = "HATaskbar", OldName = "HATaskleiste";  // so hiess die App bis 1.15.1
 
         [STAThread]
         public static void Main(string[] args)
         {
             string after = Arg(args, "--after"), path = Arg(args, "--config");
             if (after != null) Updates.WaitFor(after);
-            bool first;
+            bool first, usual = path == null;
+            // Alter Name, damit die App nie neben einer Version bis 1.15.1 laeuft
             using (var mutex = new Mutex(true, @"Local\HaTaskleiste", out first))
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\HaTaskleisteShow"))
             {
                 if (!first)  // zweiter Start oeffnet die Einstellungen der laufenden App
                 {
+                    if (Process.GetProcessesByName(OldName).Length > 0)
+                    {
+                        MessageBox.Show(L.T("Die alte Version, HA Taskleiste, läuft noch. Beende sie per Rechtsklick auf die Anzeige und starte dann HA Taskbar noch einmal."), "HA Taskbar");
+                        return;
+                    }
                     Native.AllowSetForegroundWindow(-1);  // sonst blinkt deren Fenster nur
                     show.Set();
                     return;
@@ -56,13 +62,14 @@ namespace HaTaskbar
                 try { app.Cfg = Config.Load(path); }
                 catch (Exception e)
                 {
-                    MessageBox.Show(L.T("Die Datei {0} ist nicht lesbar:\n\n{1}", path, e.Message), "HA Taskleiste");
+                    MessageBox.Show(L.T("Die Datei {0} ist nicht lesbar:\n\n{1}", path, e.Message), "HA Taskbar");
                     return;
                 }
                 L.Use(app.Cfg.Language);
                 app.Hub = new Hub(app.Cfg);
                 app.Startup += delegate
                 {
+                    if (usual) TakeOverAutostart();
                     app.CheckTheme();
                     app.AddBar(IntPtr.Zero);
                     app.Hub.Changed += delegate
@@ -239,9 +246,23 @@ namespace HaTaskbar
             set
             {
                 using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
+                {
                     if (value) k.SetValue(RunName, "\"" + Assembly.GetExecutingAssembly().Location + "\"");
                     else k.DeleteValue(RunName, false);
+                    k.DeleteValue(OldName, false);
+                }
             }
+        }
+
+        // Beim Umstieg von HATaskleiste.exe: sonst startete Windows weiter die alte Version oder gar nichts
+        static void TakeOverAutostart()
+        {
+            string old;
+            using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) old = k == null ? null : k.GetValue(OldName) as string;
+            if (old == null) return;
+            old = old.Trim('"');
+            string here = AppDomain.CurrentDomain.BaseDirectory;
+            if (old.StartsWith(here, StringComparison.OrdinalIgnoreCase) || !File.Exists(old)) Autostart = true;
         }
 
         // Randloses Fenster ueber allen anderen. passive: nimmt nie den Fokus und wartet ausserhalb des Bildschirms auf seinen Platz

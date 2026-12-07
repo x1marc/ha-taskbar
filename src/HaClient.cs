@@ -472,7 +472,7 @@ namespace HaTaskbar
         {
             using (var m = new HttpRequestMessage(HttpMethod.Get, url))
             {
-                m.Headers.UserAgent.ParseAdd("HATaskleiste");  // GitHub verlangt einen Namen
+                m.Headers.UserAgent.ParseAdd("HATaskbar");  // GitHub verlangt einen Namen
                 using (HttpResponseMessage r = await Http.SendAsync(m).ConfigureAwait(false))
                 {
                     r.EnsureSuccessStatusCode();

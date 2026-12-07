@@ -54,7 +54,7 @@ namespace HaTaskbar
 
         public SettingsWindow()
         {
-            Title = L.T("HA Taskleiste – Einstellungen");
+            Title = L.T("HA Taskbar – Einstellungen");
             Width = 800; Height = Math.Min(760, SystemParameters.WorkArea.Height); MinWidth = 790; MinHeight = 420;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontFamily = App.Ui; FontSize = 14;
@@ -385,7 +385,7 @@ namespace HaTaskbar
             {
                 Title = L.T("Einstellungen sichern"), Filter = L.T("Sicherung (*.json)|*.json"), DefaultExt = ".json",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                FileName = "HA Taskleiste " + DateTime.Now.ToString("yyyy-MM-dd") + ".json"
+                FileName = "HA Taskbar " + DateTime.Now.ToString("yyyy-MM-dd") + ".json"
             };
             if (d.ShowDialog(this) != true) return;
             // Nicht die laufende Konfiguration ueberschreiben, darin steht die Anmeldung
@@ -487,10 +487,10 @@ namespace HaTaskbar
             p.Children.Add(Setting(L.T("Warnfarbe"), L.T("Für Werte, die warnen, und für Hinweise. Einzeln einstellbar unter Werte → Mehr."), new ColorChoice(cfg.WarnColor, L.T("Standard"), () => "Warn", v => { cfg.WarnColor = v; Later(); })));
             p.Children.Add(Setting(L.T("Alarmfarbe"), L.T("Für die zweite Stufe. Ab wann ein Wert Alarm gibt, stellst du unter Werte → Mehr ein."), new ColorChoice(cfg.AlarmColor, L.T("Standard"), () => "Alarm", v => { cfg.AlarmColor = v; Later(); })));
             var test = new Button { Content = L.T("Testen") };
-            test.Click += delegate { App.Me.Notifier.Show("HA Taskleiste", L.T("So sieht ein Hinweis aus.")); };
+            test.Click += delegate { App.Me.Notifier.Show("HA Taskbar", L.T("So sieht ein Hinweis aus.")); };
             p.Children.Add(Setting(L.T("Hinweise bei Warnung"), L.T("Je Wert einschaltbar unter Werte → Mehr. Höchstens alle 10 Minuten pro Wert, nicht bei Vollbild."), test));
             var alarm = new Button { Content = L.T("Testen") };
-            alarm.Click += delegate { App.Me.Notifier.ShowAlarm("HA Taskleiste", L.T("Alarm: So sieht ein Alarm aus."), null); };
+            alarm.Click += delegate { App.Me.Notifier.ShowAlarm("HA Taskbar", L.T("Alarm: So sieht ein Alarm aus."), null); };
             p.Children.Add(Setting(L.T("Hinweise bei Alarm"), L.T("Erscheinen auch bei Vollbild. Höchstens alle 10 Minuten pro Wert."), alarm));
             p.Children.Add(Setting(L.T("Ton bei Alarm"), null, Switch(!cfg.AlarmSilent, v => cfg.AlarmSilent = !v)));
             p.Children.Add(Setting(L.T("Alarm anzeigen für"), null, PickInt(Stays, cfg.AlarmSeconds, v => cfg.AlarmSeconds = v)));

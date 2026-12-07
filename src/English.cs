@@ -36,7 +36,7 @@ namespace HaTaskbar
             { "Eigene Farbe", "Custom color" },
             { "Farbe", "Color" },
             { "Sättigung", "Saturation" },
-            { "Das ist keine Sicherung der HA Taskleiste.", "This is not a backup of HA Taskleiste." },
+            { "Das ist keine Sicherung von HA Taskbar.", "This is not a backup of HA Taskbar." },
             { "Einstellungen nicht gespeichert", "Settings not saved" },
             { " Die App versucht es weiter.", " The app keeps trying." },
             { "Helligkeit", "Brightness" },
@@ -214,7 +214,7 @@ namespace HaTaskbar
             { "Schalten …", "Switch …" },
             { "Im Browser anmelden", "Sign in with the browser" },
             { "Abmelden", "Sign out" },
-            { "HA Taskleiste – Einstellungen", "HA Taskleiste – Settings" },
+            { "HA Taskbar – Einstellungen", "HA Taskbar – Settings" },
             { "Werte", "Values" },
             { "Taskleiste", "Taskbar" },
             { "Tasten", "Hotkeys" },
@@ -486,6 +486,7 @@ namespace HaTaskbar
             { "Türen, Fenster und Tore", "Doors, windows and gates" },
             { "Rollläden", "Blinds" },
             { "Musik und Fernseher", "Music and TV" },
-            { "Kameras", "Cameras" } };
+            { "Kameras", "Cameras" },
+            { "Die alte Version, HA Taskleiste, läuft noch. Beende sie per Rechtsklick auf die Anzeige und starte dann HA Taskbar noch einmal.", "The old version, HA Taskleiste, is still running. Right-click the display to quit it, then start HA Taskbar again." } };
     }
 }

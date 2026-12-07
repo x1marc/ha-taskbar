@@ -209,7 +209,7 @@ namespace HaTaskbar
 
         public void Export(string path)
         {
-            var d = new Dictionary<string, object> { { "Sicherung", "HA Taskleiste" } };
+            var d = new Dictionary<string, object> { { "Sicherung", "HA Taskbar" } };
             foreach (var p in Shared()) d[p.Name] = p.GetValue(this, null);
             d["More"] = More.Select(h => new Home { Id = h.Id, Name = h.Name, Url = h.Url, Url2 = h.Url2 }).ToList();
             File.WriteAllText(path, new JavaScriptSerializer().Serialize(d), new UTF8Encoding(false));
@@ -218,7 +218,7 @@ namespace HaTaskbar
         // Liest eine Sicherung, ohne etwas zu aendern
         public static Config ReadBackup(string path)
         {
-            string no = L.T("Das ist keine Sicherung der HA Taskleiste.");
+            string no = L.T("Das ist keine Sicherung von HA Taskbar.");
             if (new FileInfo(path).Length > 1000000) throw new InvalidDataException(no);
             string text = File.ReadAllText(path, Encoding.UTF8);
             try

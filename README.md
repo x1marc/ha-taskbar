@@ -1,4 +1,4 @@
-# HA Taskleiste
+# HA Taskbar
 
 **Deutsch** | [English](README.en.md)
 
@@ -24,7 +24,7 @@ Alle Werte und das Kamerabild auf diesen Bildern sind erfunden.
 
 Du brauchst Windows 11 (64 Bit) und ein Home Assistant, das der PC erreicht.
 
-1. `HATaskleiste.exe` von der [neuesten Version](../../releases/latest) laden.
+1. `HATaskbar.exe` von der [neuesten Version](../../releases/latest) laden.
 2. Die Datei in einen eigenen Ordner legen, zum Beispiel in deinem Benutzerordner. Die App speichert ihre Einstellungen daneben, unter `C:\Programme` darf sie das nicht.
 
 Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („Der Computer wurde durch Windows geschützt“). Wer der Datei nicht vertrauen möchte, [baut sie selbst](#selbst-bauen); dafür ist nichts zu installieren.
@@ -32,16 +32,24 @@ Die EXE ist nicht signiert. Windows kann deshalb beim ersten Start warnen („De
 Versionen nach 1.15.1 baut GitHub selbst aus dem veröffentlichten Code und bestätigt das mit einem [Herkunftsnachweis](../../attestations). Prüfen lässt sich eine geladene Datei mit der [GitHub CLI](https://cli.github.com):
 
 ```powershell
-gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
+gh attestation verify HATaskbar.exe --repo x1marc/ha-taskleiste
 ```
 
 ## Einrichten
 
-1. `HATaskleiste.exe` starten. Beim ersten Mal öffnen sich die Einstellungen.
+1. `HATaskbar.exe` starten. Beim ersten Mal öffnen sich die Einstellungen.
 2. **Im Browser anmelden** klicken und dich auf der Home-Assistant-Seite anmelden. Alternativ ein langlebiges Zugriffstoken einfügen (HA-Profil → Sicherheit).
 3. Die App schlägt passende Geräte vor. Haken setzen und auf **Werte hinzufügen** klicken.
 4. Rechtsklick auf die Anzeige → **Mit Windows starten**.
 5. Für den Laptop unterwegs, falls dein Home Assistant von außen erreichbar ist: unter **Verbindung → Unterwegs** die zweite Adresse eintragen, zum Beispiel die von Nabu Casa, und **Übernehmen** klicken.
+
+### Umstieg von HA Taskleiste
+
+Bis Version 1.15.1 hieß die App HA Taskleiste. So behältst du deine Einstellungen:
+
+1. Die alte App beenden (Rechtsklick auf die Anzeige → **Beenden**).
+2. `HATaskbar.exe` in denselben Ordner legen und starten. Anmeldung, Werte und Autostart übernimmt sie.
+3. `HATaskleiste.exe` löschen.
 
 ## Bedienen
 
@@ -84,7 +92,7 @@ gh attestation verify HATaskleiste.exe --repo x1marc/ha-taskleiste
 - **Taskleiste**: Position, Schriftgröße, Abstand, Namen, Trennlinien, Hintergrund. **Verhalten**: Autostart, Klick-Aktion, Startseite in Home Assistant, Vollbild.
 - Hinweise erscheinen beim Wechsel in Warnung oder Alarm, je Stufe höchstens alle 10 Minuten pro Wert. Sie hängen nicht von den Windows-Benachrichtigungen ab. Wie lange sie stehen bleiben, steht unter **Verhalten** in **Benachrichtigungen anzeigen für** und **Alarm anzeigen für**.
 - **Sprache**: Deutsch oder Englisch unter **Verhalten → Sprache**. Beim ersten Start gilt die Sprache von Windows. Die Namen deiner Werte bleiben, wie sie sind.
-- **Neue Versionen**: Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach und zeigt jede neue Version einmal an. **Jetzt installieren** lädt sie, vergleicht die Datei mit der Prüfsumme von GitHub, ersetzt die alte und startet neu. Deine Einstellungen bleiben. Ohne deinen Klick lädt oder ersetzt die App nichts. Versionen bis 1.15.1 können das noch nicht, dort tauschst du die EXE ein letztes Mal von Hand. Daten aus deinem Home Assistant gehen dabei nicht mit. Abschaltbar unter **Verhalten → Neue Versionen melden**.
+- **Neue Versionen**: Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach und zeigt jede neue Version einmal an. **Jetzt installieren** lädt sie, vergleicht die Datei mit der Prüfsumme von GitHub, ersetzt die alte und startet neu. Deine Einstellungen bleiben. Ohne deinen Klick lädt oder ersetzt die App nichts. Versionen bis 1.15.1 können das noch nicht, siehe [Umstieg von HA Taskleiste](#umstieg-von-ha-taskleiste). Daten aus deinem Home Assistant gehen dabei nicht mit. Abschaltbar unter **Verhalten → Neue Versionen melden**.
 - Blasse Werte heißen: keine Verbindung, letzter bekannter Stand.
 - Bei Vollbild (Spiel, Video) blendet sich die Anzeige aus (abschaltbar).
 - **Mehrere Bildschirme**: Unter **Taskleiste → Bildschirm** wählst du den Hauptbildschirm, einen anderen oder alle. Dafür muss Windows die Taskleiste auch dort zeigen: Windows-Einstellungen → Personalisierung → Taskleiste → Verhalten der Taskleiste. Ist der gewählte Bildschirm nicht angeschlossen, erscheint die Anzeige auf dem Hauptbildschirm. Hinweise, Kamerabilder nach einem Auslöser und die Schnellsuche erscheinen immer dort.

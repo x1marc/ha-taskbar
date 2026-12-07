@@ -261,7 +261,7 @@ namespace HaTaskbar
             if (cfg.PcId == null) cfg.PcId = Guid.NewGuid().ToString("N");
             string token = await client.AccessToken();
             Dict r = await HaClient.PostJson(url + "/api/mobile_app/registrations", new Dict {
-                { "device_id", cfg.PcId }, { "app_id", "ha_taskleiste" }, { "app_name", "HA Taskleiste" }, { "app_version", Version },
+                { "device_id", cfg.PcId }, { "app_id", "ha_taskleiste" /* alter Name: daran erkennt Home Assistant das Geraet wieder */ }, { "app_name", "HA Taskbar" }, { "app_version", Version },
                 { "device_name", Environment.MachineName }, { "manufacturer", "Microsoft" }, { "model", "Windows-PC" },
                 { "os_name", "Windows" }, { "os_version", Environment.OSVersion.Version.ToString() },
                 { "supports_encryption", false }, { "app_data", PushData() } }, token);

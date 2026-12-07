@@ -17,7 +17,7 @@ namespace HaTaskbar
     {
         const string Api = "https://api.github.com/repos/x1marc/ha-taskleiste/releases/latest";
         public const string Page = "https://github.com/x1marc/ha-taskleiste/releases/latest";
-        const string Files = "https://github.com/x1marc/ha-taskleiste/releases/download/";
+        const string Files = "^https://github\\.com/x1marc/ha-task(leiste|bar)/releases/download/[^/]+/HATaskbar\\.exe$";
         static readonly Version Own = typeof(App).Assembly.GetName().Version;
         public static string Current { get { return Own.ToString(Own.Build > 0 ? 3 : 2); } }
 
@@ -84,7 +84,7 @@ namespace HaTaskbar
                 object url, digest;
                 if (!a.TryGetValue("browser_download_url", out url) || !a.TryGetValue("digest", out digest)) continue;
                 string u = url as string ?? "", d = digest as string ?? "";
-                if (!u.StartsWith(Files, StringComparison.Ordinal) || !u.EndsWith("/HATaskleiste.exe", StringComparison.Ordinal) || !Regex.IsMatch(d, "^sha256:[0-9a-f]{64}$")) continue;
+                if (!Regex.IsMatch(u, Files) || !Regex.IsMatch(d, "^sha256:[0-9a-f]{64}$")) continue;
                 file = u;
                 hash = d.Substring(7);
             }
@@ -92,7 +92,7 @@ namespace HaTaskbar
 
         void Tell(string text, bool install)
         {
-            var c = new Card { Tag = "\u0001update", Title = "HA Taskleiste", Text = text, Seconds = 60, Silent = true };
+            var c = new Card { Tag = "\u0001update", Title = "HA Taskbar", Text = text, Seconds = 60, Silent = true };
             if (install && CanInstall) c.Buttons.Add(new KeyValuePair<string, Action>(L.T("Jetzt installieren"), Install));
             c.Buttons.Add(new KeyValuePair<string, Action>(install && CanInstall || Newer == null ? L.T("Was ist neu?") : L.T("Herunterladen"), () => App.Browse(Page)));
             App.Me.Notifier.Stack.Add(c);
@@ -127,7 +127,7 @@ namespace HaTaskbar
                 if (BitConverter.ToString(sha.ComputeHash(b)).Replace("-", "").ToLowerInvariant() != hash) throw new InvalidDataException(L.T("Die Datei kam beschädigt an."));
             File.WriteAllBytes(fresh, b);
             AssemblyName n = AssemblyName.GetAssemblyName(fresh);
-            if (n.Name != "HATaskleiste" || Short(n.Version) != Short(new Version(version)))
+            if (n.Name != "HATaskbar" || Short(n.Version) != Short(new Version(version)))
             {
                 File.Delete(fresh);
                 throw new InvalidDataException(L.T("Die Datei gehört nicht zu dieser Version."));

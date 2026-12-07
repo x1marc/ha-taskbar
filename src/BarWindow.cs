@@ -39,7 +39,7 @@ namespace HaTaskbar
         public BarWindow(IntPtr own)
         {
             Own = own;
-            Title = own == IntPtr.Zero ? "HA Taskleiste" : "HA Taskleiste 2";
+            Title = own == IntPtr.Zero ? "HA Taskbar" : "HA Taskbar 2";
             App.Float(this, false);
             Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));  // fast unsichtbar, aber anklickbar
             ShowActivated = false;

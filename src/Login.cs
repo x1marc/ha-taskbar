@@ -63,7 +63,7 @@ namespace HaTaskbar
                 Match code = Regex.Match(line, @"^GET /callback\?(?:.*&)?code=([^& ]+)");
                 Match st = Regex.Match(line, @"[?&]state=([^& ]+)");
                 bool ok = code.Success && st.Success && st.Groups[1].Value == state;
-                byte[] body = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>HA Taskleiste</title>" +
+                byte[] body = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>HA Taskbar</title>" +
                     "<body style='font:18px Segoe UI;text-align:center;margin-top:20vh'>" +
                     (ok ? L.T("Anmeldung angekommen. Du kannst diesen Tab schließen.") : L.T("Ungültige Anfrage.")));
                 byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 " + (ok ? "200 OK" : "404 Not Found") +

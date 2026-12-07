@@ -105,7 +105,7 @@ namespace HaTaskbar
         // Im Oberflaechen-Thread anlegen: Windows meldet den Bildschirmzustand an ein Fenster
         public PcSensors()
         {
-            window = new HwndSource(new HwndSourceParameters("HA Taskleiste PC") { Width = 0, Height = 0, WindowStyle = 0 });
+            window = new HwndSource(new HwndSourceParameters("HA Taskbar PC") { Width = 0, Height = 0, WindowStyle = 0 });
             window.AddHook(OnMessage);
             Guid g = DisplayState;
             registration = RegisterPowerSettingNotification(window.Handle, ref g, 0);
