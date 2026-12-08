@@ -13,7 +13,7 @@ namespace HaTaskbar
     {
         static readonly string[][] Sizes = { new[] { "s", "Klein" }, new[] { "m", "Normal" }, new[] { "l", "Groß" } };
         static readonly string[][] Spacings = { new[] { "s", "Eng" }, new[] { "m", "Normal" }, new[] { "l", "Weit" } };
-        static readonly string[][] Sides = { new[] { "left", "Links" }, new[] { "right", "Rechts" } };
+        static readonly string[][] Sides = { new[] { "left", "Links" }, new[] { "right", "Rechts" }, new[] { "free", "Frei" } };
         static readonly string[][] Clicks = { new[] { "panel", "Aufklappfenster" }, new[] { "ha", "Home Assistant im Browser" } };
         static readonly string[][] Digits = { new[] { "", "Automatisch" }, new[] { "0", "0" }, new[] { "1", "1" }, new[] { "2", "2" }, new[] { "3", "3" } };
 
@@ -176,7 +176,15 @@ namespace HaTaskbar
         {
             var p = new StackPanel();
             p.Children.Add(Setting(L.T("Bildschirm"), L.T("Andere Bildschirme gehen nur, wenn Windows die Taskleiste dort zeigt: Windows-Einstellungen → Personalisierung → Taskleiste → Verhalten der Taskleiste."), ScreenPick()));
-            p.Children.Add(Setting("Position", L.T("Freie Stelle der Taskleiste, die benutzt wird. Steht die Taskleiste am linken oder rechten Rand, heißt Links oben und Rechts unten."), Pick(Sides, cfg.Side, v => cfg.Side = v)));
+            ComboBox side = Pick(Sides, cfg.Side, v =>
+            {
+                if (v == "free" && cfg.SidePos == null) cfg.SidePos = App.Me.Bars[0].Share;  // erst einmal da, wo sie gerade steht
+                cfg.Side = v;
+            });
+            Action moved = delegate { side.SelectedIndex = Array.FindIndex(Sides, o => o[0] == cfg.Side); };
+            App.Me.Moved += moved;
+            Closed += delegate { App.Me.Moved -= moved; };
+            p.Children.Add(Setting("Position", L.T("Zum Verschieben die Anzeige in der Taskleiste mindestens 3 Sekunden gedrückt halten, bis ein Rahmen erscheint, dann ziehen. Steht die Taskleiste am linken oder rechten Rand, heißt Links oben und Rechts unten."), side));
             p.Children.Add(Setting(L.T("Schriftgröße"), null, Pick(Sizes, cfg.Size, v => cfg.Size = v)));
             p.Children.Add(Setting(L.T("Abstand"), L.T("Platz zwischen den Werten"), Pick(Spacings, cfg.Spacing, v => cfg.Spacing = v)));
             p.Children.Add(Setting(L.T("Namen anzeigen"), L.T("Ausgeschaltet steht nur der Wert da, so passt mehr in die Leiste"), Switch(!cfg.HideLabels, v => cfg.HideLabels = !v)));

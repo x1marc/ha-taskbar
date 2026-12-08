@@ -58,6 +58,7 @@ Up to version 1.15.1 the app was called HA Taskleiste. To keep your settings:
 | Action | Effect |
 |---|---|
 | Left-click | Panel with all values and controls. Can be set per value: switch the device directly |
+| Hold for at least 3 seconds, then drag | Move the display in the taskbar |
 | Right-click | Settings, quick search, messages, do not disturb, left/right side, autostart, quit |
 | Ctrl+Alt+H | Opens and closes the panel (can be changed under **Hotkeys**) |
 | Ctrl+Alt+S | Quick search (can be changed under **Hotkeys**) |
@@ -98,6 +99,7 @@ What you can control in the panel. Only buttons the device supports are shown:
 - If not everything fits into the free part of the taskbar, the values at the end of the list are dropped first.
 - Faded values mean there is no connection and you see the last known state.
 - The display hides in full screen (can be switched off).
+- **Move the display**: Hold the display down with the left mouse button for at least 3 seconds until a frame appears, then drag and release. **Taskbar → Position** then says **Free**; you can switch back to **Left** or **Right** there at any time. Windows icons cannot be pushed aside: the display stays where the taskbar has room. If icons need its place, it moves aside and returns later.
 - **Taskbar at the top, left or right** (Windows 11 26H2 and later): The display follows it to every edge. On the left and right the values are stacked, and usually only a few fit. There is more room if the taskbar icons are not centered in Windows, or with rotating values.
 - **Several displays**: Under **Taskbar → Display** you choose the main display, another one or all of them. Windows has to show the taskbar there too: Windows Settings → Personalization → Taskbar → Taskbar behaviors. If the chosen display is not connected, the values appear on the main display. Notices, camera images shown by a trigger and the quick search always appear there.
 

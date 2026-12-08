@@ -36,6 +36,9 @@ namespace HaTaskbar
         readonly Ask ask = new Ask();
         readonly DispatcherTimer lapse = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Ask.Seconds + 0.1) };
         DateTime tapped;
+        readonly DispatcherTimer hold = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        bool moving;                 // laenger gedrueckt gehalten: die Anzeige haengt an der Maus
+        int grabbed, startedAt;      // Pixel entlang der Leiste: Maus und Anfang der Anzeige beim Anfassen
 
         public BarWindow(IntPtr own)
         {
@@ -50,7 +53,13 @@ namespace HaTaskbar
 
             MouseEnter += delegate { hover.SetResourceReference(Border.BackgroundProperty, "Hover"); };
             MouseLeave += delegate { Backdrop(); };
-            MouseLeftButtonUp += delegate { Click(); };
+            PreviewMouseLeftButtonDown += delegate { hold.Stop(); hold.Start(); };
+            PreviewMouseLeftButtonUp += delegate { hold.Stop(); };
+            MouseLeave += delegate { hold.Stop(); };
+            MouseMove += delegate { if (moving) Drag(); };
+            LostMouseCapture += delegate { Settle(); };
+            hold.Tick += delegate { hold.Stop(); Grab(); };
+            MouseLeftButtonUp += delegate { if (moving) ReleaseMouseCapture(); else Click(); };
             MouseRightButtonUp += delegate { Menu(); };
 
             Action changed = delegate { Dispatcher.BeginInvoke(new Action(Refresh)); };
@@ -76,6 +85,7 @@ namespace HaTaskbar
                     gone = true;
                     t.Stop();
                     lapse.Stop();
+                    hold.Stop();
                     Native.UnhookWinEvent(events);
                     App.Me.Hub.Changed -= changed;
                     if (flyout != null) flyout.Close();
@@ -282,23 +292,98 @@ namespace HaTaskbar
                 Native.SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x13);  // TOPMOST, ohne Groesse/Position/Fokus
         }
 
+        // ---------- Verschieben ----------
+
+        int Along(Native.POINT p) { return upright ? p.Y : p.X; }
+        double Scale { get { return PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11; } }
+        int Begin { get { return (int)Math.Round((upright ? Top : Left) * Scale); } }
+
+        // Anfang der Anzeige als Anteil der Taskleiste. So passt er auch nach einem Wechsel von Aufloesung oder Rand.
+        public double? Share
+        {
+            get
+            {
+                RECT b;
+                if (gaps.Count == 0 || !Native.GetWindowRect(Bar, out b)) return null;
+                return ShareOf(Begin, b);
+            }
+        }
+
+        static double ShareOf(int at, RECT b)
+        {
+            double first = b.Upright ? b.T : b.L, size = b.Upright ? b.B - b.T : b.R - b.L;
+            return Math.Max(0, Math.Min(1, (at - first) / size));
+        }
+
+        void Grab()
+        {
+            if (gaps.Count == 0 || System.Windows.Input.Mouse.LeftButton != System.Windows.Input.MouseButtonState.Pressed || !IsMouseOver || !CaptureMouse()) return;
+            moving = true;  // ab jetzt ist das Loslassen kein Klick mehr
+            if (flyout != null) flyout.Close();
+            Native.POINT p;
+            Native.GetCursorPos(out p);
+            grabbed = Along(p);
+            startedAt = Begin;
+            Cursor = upright ? System.Windows.Input.Cursors.SizeNS : System.Windows.Input.Cursors.SizeWE;
+            ForceCursor = true;
+            Outline(1);
+            hover.SetResourceReference(Border.BorderBrushProperty, "Accent");
+        }
+
+        // Rahmen, ohne dass sich der Inhalt verschiebt
+        void Outline(int line)
+        {
+            Thickness m = hover.Margin;
+            double d = hover.BorderThickness.Left - line;
+            hover.Margin = new Thickness(m.Left + d, m.Top + d, m.Right + d, m.Bottom + d);
+            hover.BorderThickness = new Thickness(line);
+        }
+
+        void Drag()
+        {
+            Native.POINT p;
+            RECT b;
+            if (!Native.GetCursorPos(out p) || !Native.GetWindowRect(Bar, out b)) return;
+            double scale = Scale, at = (startedAt + Along(p) - grabbed) / scale;
+            double first = (upright ? b.T : b.L) / scale, end = (upright ? b.B : b.R) / scale - (upright ? Height : Width);
+            at = Math.Max(first, Math.Min(end, at));
+            if (upright) Top = at; else Left = at;
+        }
+
+        void Settle()
+        {
+            if (!moving) return;
+            moving = false;
+            ForceCursor = false;
+            Cursor = null;
+            Outline(0);
+            Backdrop();
+            Native.POINT p;
+            RECT b;
+            if (gone || !Native.GetCursorPos(out p) || !Native.GetWindowRect(Bar, out b)) return;
+            if (b.Upright == upright && gaps.Count > 0 && Math.Abs(Begin - startedAt) > 3)
+            {
+                // Die Luecke unter der Maus gilt, auch wenn der Anfang der Anzeige noch ueber Symbolen liegt
+                var gap = gaps.OrderBy(g => Away(g, Along(p))).First();
+                int size = (int)((upright ? Height : Width) * Scale);
+                App.Me.Cfg.SidePos = ShareOf(Math.Max(gap.Key, Math.Min(Begin, gap.Value - size)), b);
+                App.Me.Cfg.Side = "free";
+                App.Me.Cfg.Save();
+            }
+            App.Me.PlaceBars();
+        }
+
+        static int Away(KeyValuePair<int, int> gap, int at) { return at < gap.Key ? gap.Key - at : at > gap.Value ? at - gap.Value : 0; }
+
         public void Place()
         {
+            if (moving) return;
             IntPtr bar = Bar;
             PresentationSource src = PresentationSource.FromVisual(this);
             RECT b;
             if (src == null || bar == IntPtr.Zero || gaps.Count == 0 || !Native.GetWindowRect(bar, out b) || b.Upright != upright) return;
             last = b;
             double scale = src.CompositionTarget.TransformToDevice.M11;
-            bool right = App.Me.Cfg.Side == "right";
-            var gap = right ? gaps[gaps.Count - 1] : gaps[0];
-            if (upright)
-            {
-                // Mittige Symbole lassen dort an einem Ende oft kaum Platz: dann die groesste Luecke nehmen
-                var most = gaps.OrderByDescending(g => g.Value - g.Key).First();
-                if (2 * (gap.Value - gap.Key) < most.Value - most.Key) { gap = most; right = false; }
-            }
-            double room = (gap.Value - gap.Key) / scale - 8;
 
             // Was nicht in die Luecke passt, faellt von hinten weg (bleibt im Aufklappfenster sichtbar). w ist die Laenge entlang der Leiste.
             double w = 12, thick = (upright ? b.R - b.L : b.B - b.T) / scale;
@@ -321,6 +406,22 @@ namespace HaTaskbar
                 if (upright) current.MinHeight = slot; else current.MinWidth = slot;
                 current.Measure(space);
             }
+
+            bool right = App.Me.Cfg.Side == "right", free = App.Me.Cfg.Side == "free" && App.Me.Cfg.SidePos != null;
+            var gap = right ? gaps[gaps.Count - 1] : gaps[0];
+            var most = gaps.OrderByDescending(g => g.Value - g.Key).First();
+            int wish = 0;
+            if (free)
+            {
+                wish = (int)Math.Round((upright ? b.T : b.L) + App.Me.Cfg.SidePos.Value * (upright ? b.B - b.T : b.R - b.L));
+                // Die naechste Luecke, in die wenigstens der erste Wert passt. Gemerkt bleibt der Wunsch, so kehrt die Anzeige spaeter zurueck.
+                Border lead = row.Children.Cast<Border>().FirstOrDefault(e => (e.Tag as bool?) == true && (e == current || !rotating.Contains(e)));
+                double need = lead == null ? 0 : w + length(lead);
+                gap = gaps.Where(g => (g.Value - g.Key) / scale - 8 >= need).OrderBy(g => Away(g, wish)).DefaultIfEmpty(most).First();
+            }
+            // Mittige Symbole lassen senkrecht an einem Ende oft kaum Platz: dann die groesste Luecke nehmen
+            else if (upright && 2 * (gap.Value - gap.Key) < most.Value - most.Key) { gap = most; right = false; }
+            double room = (gap.Value - gap.Key) / scale - 8;
             foreach (Border e in row.Children)
             {
                 bool fits = (e.Tag as bool?) == true && !full && (e == current || !rotating.Contains(e));
@@ -335,7 +436,8 @@ namespace HaTaskbar
                 else e.Visibility = Visibility.Collapsed;
             }
             w = Math.Ceiling(w) + 1;
-            double at = right ? gap.Value / scale - w - 4 : gap.Key / scale + 4;
+            double low = gap.Key / scale + 4, high = gap.Value / scale - w - 4;
+            double at = right ? high : free ? Math.Max(low, Math.Min(high, wish / scale)) : low;
             Width = upright ? thick : w;
             Height = upright ? w : thick;
             Left = upright ? b.L / scale : at;
@@ -410,7 +512,7 @@ namespace HaTaskbar
             {
                 App.Me.Cfg.Side = App.Me.Cfg.Side == "right" ? "left" : "right";
                 App.Me.Cfg.Save();
-                foreach (BarWindow b in App.Me.Bars) b.Place();
+                App.Me.PlaceBars();
             });
             Add(m, L.T("Mit Windows starten"), App.Autostart, delegate { App.Autostart = !App.Autostart; });
             m.Items.Add(new Separator());

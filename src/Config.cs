@@ -61,7 +61,8 @@ namespace HaTaskbar
         public string Language { get; set; }     // "de" | "en", leer = wie Windows
         public bool NoUpdateCheck { get; set; }
         public string UpdateSeen { get; set; }   // diese neue Version wurde schon gemeldet
-        public string Side { get; set; }         // "left" | "right"
+        public string Side { get; set; }         // "left" | "right" | "free"
+        public double? SidePos { get; set; }     // bei "free": Anfang der Anzeige, 0..1 der Taskleiste
         public string Screen { get; set; }       // leer = Hauptbildschirm, "all" oder die Nummer eines weiteren (SideBar.Id)
         public string Size { get; set; }         // "s" | "m" | "l"
         public string Spacing { get; set; }      // "s" | "m" | "l"
@@ -164,7 +165,8 @@ namespace HaTaskbar
                 if (h.Url == null) h.Secret = null;
             }
             if (c.Language != "de" && c.Language != "en") c.Language = null;
-            if (c.Side != "right") c.Side = "left";
+            if (c.Side != "right" && c.Side != "free") c.Side = "left";
+            if (!(c.SidePos >= 0 && c.SidePos <= 1)) c.SidePos = null;
             if (c.Screen == "") c.Screen = null;
             if (c.Size != "s" && c.Size != "l") c.Size = "m";
             if (c.Spacing != "s" && c.Spacing != "l") c.Spacing = "m";
