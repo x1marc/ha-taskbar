@@ -176,7 +176,7 @@ namespace HaTaskbar
         {
             var p = new StackPanel();
             p.Children.Add(Setting(L.T("Bildschirm"), L.T("Andere Bildschirme gehen nur, wenn Windows die Taskleiste dort zeigt: Windows-Einstellungen → Personalisierung → Taskleiste → Verhalten der Taskleiste."), ScreenPick()));
-            p.Children.Add(Setting("Position", L.T("Freie Stelle der Taskleiste, die benutzt wird"), Pick(Sides, cfg.Side, v => cfg.Side = v)));
+            p.Children.Add(Setting("Position", L.T("Freie Stelle der Taskleiste, die benutzt wird. Steht die Taskleiste am linken oder rechten Rand, heißt Links oben und Rechts unten."), Pick(Sides, cfg.Side, v => cfg.Side = v)));
             p.Children.Add(Setting(L.T("Schriftgröße"), null, Pick(Sizes, cfg.Size, v => cfg.Size = v)));
             p.Children.Add(Setting(L.T("Abstand"), L.T("Platz zwischen den Werten"), Pick(Spacings, cfg.Spacing, v => cfg.Spacing = v)));
             p.Children.Add(Setting(L.T("Namen anzeigen"), L.T("Ausgeschaltet steht nur der Wert da, so passt mehr in die Leiste"), Switch(!cfg.HideLabels, v => cfg.HideLabels = !v)));

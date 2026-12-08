@@ -13,7 +13,7 @@ namespace HaTaskbar
 {
     using Dict = Dictionary<string, object>;
 
-    // Aufklappfenster ueber der Taskleiste. Jede Zeile: Name | Mitte (Verlauf oder Regler) | Wert oder Bedienelement
+    // Aufklappfenster neben der Anzeige in der Taskleiste. Jede Zeile: Name | Mitte (Verlauf oder Regler) | Wert oder Bedienelement
     public partial class Flyout : Window
     {
         const double ChartW = 100, ChartH = 24;
@@ -29,19 +29,26 @@ namespace HaTaskbar
         LightColor openColor;
         bool closing, reset;
         readonly Rect area;   // des Bildschirms, ohne Taskleiste
+        readonly Dock edge;   // Rand, an dem die Taskleiste steht
 
-        public Flyout(double x, double barTop, Rect area)
+        public Flyout(Rect bar, Dock edge, Rect area)
         {
             this.area = area;
+            this.edge = edge;
             Config cfg = App.Me.Cfg;
             Title = "Home Assistant";
             App.Float(this, false);
             SizeToContent = SizeToContent.Height;
             Width = cfg.PanelWidth == "s" ? 340 : cfg.PanelWidth == "l" ? 500 : 410;
-            MaxHeight = Math.Max(200, barTop - area.Top - 20);
-            Left = Math.Max(area.Left + 8, Math.Min(x, area.Right - Width - 8));
-            Top = barTop - 400;
-            SizeChanged += delegate { Top = barTop - ActualHeight - 8; };
+            MaxHeight = Math.Max(200, edge == Dock.Bottom ? bar.Top - area.Top - 20 : edge == Dock.Top ? area.Bottom - bar.Bottom - 20 : area.Height - 16);
+            Left = edge == Dock.Left ? bar.Right + 8 : edge == Dock.Right ? bar.Left - Width - 8 : Math.Max(area.Left + 8, Math.Min(bar.Left, area.Right - Width - 8));
+            Action place = delegate
+            {
+                double h = ActualHeight > 0 ? ActualHeight : 400;
+                Top = edge == Dock.Bottom ? bar.Top - h - 8 : edge == Dock.Top ? bar.Bottom + 8 : Math.Max(area.Top + 8, Math.Min(bar.Top, area.Bottom - h - 8));
+            };
+            place();
+            SizeChanged += delegate { place(); };
 
             list = new StackPanel { Margin = new Thickness(8, 8, 8, 8) };
             List<Item> all = cfg.Items.Where(it => !it.HidePanel).ToList();
@@ -514,7 +521,7 @@ namespace HaTaskbar
             Action<Window> place = w =>
             {
                 w.Left = right ? Left + ActualWidth + 8 : Left - w.ActualWidth - 8;
-                w.Top = Math.Max(area.Top + 8, Top + ActualHeight - w.ActualHeight);
+                w.Top = Math.Max(area.Top + 8, edge == Dock.Bottom ? Top + ActualHeight - w.ActualHeight : Math.Min(Top, area.Bottom - w.ActualHeight - 8));
             };
             if (preview != null) preview.Close();
             if (chart)

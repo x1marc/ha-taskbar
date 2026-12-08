@@ -14,8 +14,9 @@ namespace HaTaskbar
     // Durchsichtiges Fenster, das genau ueber einer freien Stelle der Taskleiste liegt.
     public class BarWindow : Window
     {
-        readonly StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        readonly Border hover = new Border { CornerRadius = new CornerRadius(4), Margin = new Thickness(2, 4, 2, 4), Padding = new Thickness(4, 0, 4, 0) };
+        readonly StackPanel row = new StackPanel();
+        readonly Border hover = new Border { CornerRadius = new CornerRadius(4) };
+        bool upright;                // Taskleiste am linken oder rechten Rand: Werte untereinander
         readonly List<Action> updaters = new List<Action>();
         readonly Native.WinEventProc hook;  // Referenz halten, sonst raeumt der GC den Callback ab
         List<KeyValuePair<int, int>> gaps = new List<KeyValuePair<int, int>>();
@@ -95,6 +96,12 @@ namespace HaTaskbar
             updaters.Clear();
             rotating.Clear();
             if (flyout != null) flyout.Close();
+            RECT bar;
+            upright = Native.GetWindowRect(Bar, out bar) && bar.Upright;
+            row.Orientation = upright ? Orientation.Vertical : Orientation.Horizontal;
+            row.VerticalAlignment = upright ? VerticalAlignment.Top : VerticalAlignment.Center;
+            hover.Margin = upright ? new Thickness(3, 2, 3, 2) : new Thickness(2, 4, 2, 4);
+            hover.Padding = upright ? new Thickness(0, 4, 0, 4) : new Thickness(4, 0, 4, 0);
             Hub hub = App.Me.Hub;
             Config cfg = App.Me.Cfg;
             double font = cfg.Size == "s" ? 11.5 : cfg.Size == "l" ? 15 : 13;
@@ -117,17 +124,20 @@ namespace HaTaskbar
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 if (!cfg.HideLabels)
                 {
-                    text.MinWidth = 40;
-                    if (name != "") text.Children.Add(App.Text(name, font - 2, "Dim"));
+                    if (!upright) text.MinWidth = 40;
+                    if (name != "") text.Children.Add(Narrow(App.Text(name, font - 2, "Dim"), false));
                 }
-                text.Children.Add(val);
+                text.Children.Add(Narrow(val, true));
                 TextBlock icon = App.IconText(Format.Glyph(i), font + 4, "Fg");
-                icon.Margin = new Thickness(0, 0, 6, 0);
-                var inner = new StackPanel { Orientation = Orientation.Horizontal };
-                inner.Children.Add(icon);
+                if (upright) icon.HorizontalAlignment = HorizontalAlignment.Center;
+                else icon.Margin = new Thickness(0, 0, 6, 0);
+                var inner = new StackPanel { Orientation = upright ? Orientation.Vertical : Orientation.Horizontal };
+                if (!upright || cfg.HideLabels || name == "") inner.Children.Add(icon);  // senkrecht ist wenig Platz: Name oder Symbol
                 inner.Children.Add(text);
-                var cell = new Border { Child = inner, Padding = new Thickness(gap, 0, gap, 0), BorderThickness = new Thickness(cfg.Separators ? 1 : 0, 0, 0, 0) };
-                if (cfg.HideLabels) cell.ToolTip = name;
+                int line = cfg.Separators ? 1 : 0;
+                var cell = new Border { Child = inner, Padding = upright ? new Thickness(0, gap / 2, 0, gap / 2) : new Thickness(gap, 0, gap, 0), BorderThickness = upright ? new Thickness(0, line, 0, 0) : new Thickness(line, 0, 0, 0) };
+                string tip = cfg.HideLabels || upright ? name : null;  // senkrecht ist der Name oft gekuerzt
+                cell.ToolTip = tip;
                 EntityState before = null;  // geklickt, Home Assistant hat die Aenderung noch nicht gemeldet
                 bool tap = i.Tap && Deed.Possible(i.Entity);
                 if (tap)
@@ -163,7 +173,7 @@ namespace HaTaskbar
                         if (before != null && (s != before || DateTime.UtcNow - tapped > TimeSpan.FromSeconds(Ask.Seconds))) before = null;
                         inner.Opacity = before == null ? 1 : 0.5;
                         Deed d = Now(i);
-                        cell.ToolTip = d == null ? (cfg.HideLabels ? name : null) : name + ": " + d.Text;
+                        cell.ToolTip = d == null ? tip : name + ": " + d.Text;
                         if (d != null && d.Question != null && ask.Open(i.Entity)) { val.Text = L.T("Wirklich?"); brush = Format.LevelColor(null, 1); }
                         else if (Once(i)) val.Text = s == null || s.State == "unavailable" ? "–" : "Start";
                     }
@@ -174,9 +184,9 @@ namespace HaTaskbar
             }
             var hintText = App.Text("", 12, "Fg");
             var hintStack = new StackPanel();
-            hintStack.Children.Add(App.Text("Home Assistant", 11, "Dim"));
-            hintStack.Children.Add(hintText);
-            var hint = new Border { Child = hintStack, Padding = new Thickness(7, 0, 7, 0) };
+            hintStack.Children.Add(Narrow(App.Text(upright ? "HA" : "Home Assistant", 11, "Dim"), false));
+            hintStack.Children.Add(Narrow(hintText, true));
+            var hint = new Border { Child = hintStack, Padding = upright ? new Thickness(0, 7, 0, 7) : new Thickness(7, 0, 7, 0) };
             row.Children.Add(hint);
             // Tag = soll angezeigt werden (Place entscheidet danach noch ueber den Platz).
             // Der Hinweis springt ein, wenn sonst nichts zu sehen und damit nichts anklickbar waere.
@@ -189,6 +199,14 @@ namespace HaTaskbar
             });
             Backdrop();
             Refresh();
+        }
+
+        // Senkrecht ist die Leiste schmal: Text wird kleiner, bis er passt. Lange Namen werden vorher gekuerzt, sonst waeren sie unlesbar.
+        FrameworkElement Narrow(TextBlock t, bool whole)
+        {
+            if (!upright) return t;
+            if (!whole) t.MaxWidth = 54;
+            return new Viewbox { Child = t, StretchDirection = StretchDirection.DownOnly };
         }
 
         void Refresh()
@@ -225,12 +243,16 @@ namespace HaTaskbar
         {
             IntPtr bar = Bar;
             if (measuring || Off || bar == IntPtr.Zero) return;
+            RECT b, now;
+            if (!Native.GetWindowRect(bar, out b)) return;
             measuring = true;
             try
             {
-                var g = await Task.Run(() => Taskbar.Gaps(bar));
-                if (g.Count > 0) gaps = g;
-                if (!gone) Place();
+                var g = await Task.Run(() => Taskbar.Gaps(bar, b));
+                if (gone) return;
+                // Waehrend des Messens an einen anderen Rand gewandert: diese Luecken gelten nicht mehr
+                if (g.Count > 0 && Native.GetWindowRect(bar, out now) && now.Upright == b.Upright && upright == b.Upright) gaps = g;
+                Place();
             }
             catch (Exception) { }  // Explorer startet gerade neu: naechster Durchlauf misst wieder
             finally { measuring = false; }
@@ -247,6 +269,14 @@ namespace HaTaskbar
             if (Visibility != v) Visibility = v;
             if (!show) return;
             Native.GetWindowRect(bar, out b);
+            if (b.Upright != upright)
+            {
+                gaps.Clear();
+                Left = Top = -10000;  // bis die neue Leiste vermessen ist
+                Rebuild();
+                ticks = 0;
+                return;
+            }
             if (b.T != last.T || b.B != last.B || b.L != last.L || b.R != last.R) Place();
             if (Taskbar.IsAbove(bar, hwnd))
                 Native.SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x13);  // TOPMOST, ohne Groesse/Position/Fokus
@@ -257,35 +287,47 @@ namespace HaTaskbar
             IntPtr bar = Bar;
             PresentationSource src = PresentationSource.FromVisual(this);
             RECT b;
-            if (src == null || bar == IntPtr.Zero || gaps.Count == 0 || !Native.GetWindowRect(bar, out b)) return;
+            if (src == null || bar == IntPtr.Zero || gaps.Count == 0 || !Native.GetWindowRect(bar, out b) || b.Upright != upright) return;
             last = b;
             double scale = src.CompositionTarget.TransformToDevice.M11;
             bool right = App.Me.Cfg.Side == "right";
             var gap = right ? gaps[gaps.Count - 1] : gaps[0];
+            if (upright)
+            {
+                // Mittige Symbole lassen dort an einem Ende oft kaum Platz: dann die groesste Luecke nehmen
+                var most = gaps.OrderByDescending(g => g.Value - g.Key).First();
+                if (2 * (gap.Value - gap.Key) < most.Value - most.Key) { gap = most; right = false; }
+            }
             double room = (gap.Value - gap.Key) / scale - 8;
 
-            // Was nicht in die Luecke passt, faellt von hinten weg (bleibt im Aufklappfenster sichtbar)
-            double w = 12;
+            // Was nicht in die Luecke passt, faellt von hinten weg (bleibt im Aufklappfenster sichtbar). w ist die Laenge entlang der Leiste.
+            double w = 12, thick = (upright ? b.R - b.L : b.B - b.T) / scale;
+            var space = new Size(upright ? Math.Max(10, thick - 6) : double.PositiveInfinity, double.PositiveInfinity);
+            Func<Border, double> length = e => upright ? e.DesiredSize.Height : e.DesiredSize.Width;
             bool full = false;
             bool leading = true;
             double slot = 0;
             foreach (Border e in row.Children)
             {
-                e.MinWidth = 0;
+                e.MinWidth = e.MinHeight = 0;
                 e.Visibility = Visibility.Visible;
-                e.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                if (rotating.Contains(e) && (e.Tag as bool?) == true) slot = Math.Max(slot, e.DesiredSize.Width);
+                e.Measure(space);
+                if (rotating.Contains(e) && (e.Tag as bool?) == true) slot = Math.Max(slot, length(e));
             }
             List<Border> wheel = row.Children.Cast<Border>().Where(e => rotating.Contains(e) && (e.Tag as bool?) == true).ToList();
             Border current = wheel.Count == 0 ? null : wheel[turn % wheel.Count];
-            if (current != null) { current.MinWidth = slot; current.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); }
+            if (current != null)
+            {
+                if (upright) current.MinHeight = slot; else current.MinWidth = slot;
+                current.Measure(space);
+            }
             foreach (Border e in row.Children)
             {
                 bool fits = (e.Tag as bool?) == true && !full && (e == current || !rotating.Contains(e));
-                if (fits && w + e.DesiredSize.Width > room) { full = true; fits = false; }
+                if (fits && w + length(e) > room) { full = true; fits = false; }
                 if (fits)
                 {
-                    w += e.DesiredSize.Width;
+                    w += length(e);
                     if (leading) e.BorderBrush = null;  // keine Trennlinie vor dem ersten Wert
                     else e.SetResourceReference(Border.BorderBrushProperty, "Sep");
                     leading = false;
@@ -293,10 +335,11 @@ namespace HaTaskbar
                 else e.Visibility = Visibility.Collapsed;
             }
             w = Math.Ceiling(w) + 1;
-            Width = w;
-            Height = (b.B - b.T) / scale;
-            Top = b.T / scale;
-            Left = right ? gap.Value / scale - w - 4 : gap.Key / scale + 4;
+            double at = right ? gap.Value / scale - w - 4 : gap.Key / scale + 4;
+            Width = upright ? thick : w;
+            Height = upright ? w : thick;
+            Left = upright ? b.L / scale : at;
+            Top = upright ? at : b.T / scale;
         }
 
         static Deed Now(Item i) { return App.Me.Hub.Status(i.Entity) == Link.Online ? Deed.For(i.Entity, App.Me.Hub.Get(i.Entity)) : null; }
@@ -324,8 +367,10 @@ namespace HaTaskbar
             if (Empty) { App.Me.OpenSettings(); return; }
             if (flyout != null) { flyout.Close(); return; }
             RECT w = Taskbar.Screen(Bar).Work;
+            RECT b;
+            Native.GetWindowRect(Bar, out b);
             double scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11;
-            flyout = new Flyout(Left, Top, new Rect(w.L / scale, w.T / scale, (w.R - w.L) / scale, (w.B - w.T) / scale));
+            flyout = new Flyout(new Rect(Left, Top, Width, Height), Taskbar.Edge(Bar, b), new Rect(w.L / scale, w.T / scale, (w.R - w.L) / scale, (w.B - w.T) / scale));
             flyout.Closed += delegate { flyout = null; };
             flyout.Show();
             flyout.Activate();
@@ -361,7 +406,7 @@ namespace HaTaskbar
             else Add(m, L.T("1 Stunde nicht stören"), false, delegate { quiet.Set(TimeSpan.FromHours(1)); });
             Add(m, L.T("Einstellungen …"), false, App.Me.OpenSettings);
             m.Items.Add(new Separator());
-            Add(m, L.T("Rechts anzeigen"), App.Me.Cfg.Side == "right", delegate
+            Add(m, upright ? L.T("Unten anzeigen") : L.T("Rechts anzeigen"), App.Me.Cfg.Side == "right", delegate
             {
                 App.Me.Cfg.Side = App.Me.Cfg.Side == "right" ? "left" : "right";
                 App.Me.Cfg.Save();
@@ -372,7 +417,10 @@ namespace HaTaskbar
             Add(m, L.T("Beenden"), false, App.Me.Shutdown);
             Native.SetForegroundWindow(hwnd);  // sonst schliesst das Menue nicht beim Klick daneben
             m.PlacementTarget = this;
-            m.Placement = PlacementMode.Top;
+            RECT r;
+            Native.GetWindowRect(Bar, out r);
+            Dock edge = Taskbar.Edge(Bar, r);
+            m.Placement = edge == Dock.Top ? PlacementMode.Bottom : edge == Dock.Left ? PlacementMode.Right : edge == Dock.Right ? PlacementMode.Left : PlacementMode.Top;
             m.IsOpen = true;
         }
 

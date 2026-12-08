@@ -97,6 +97,7 @@ Bis Version 1.15.1 hieß die App HA Taskleiste. So behältst du deine Einstellun
 - **Neue Versionen**: Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach und zeigt jede neue Version einmal an. **Jetzt installieren** lädt sie, vergleicht die Datei mit der Prüfsumme von GitHub, ersetzt die alte und startet neu. Deine Einstellungen bleiben. Ohne deinen Klick lädt oder ersetzt die App nichts. Versionen bis 1.15.1 können das noch nicht, siehe [Umstieg von HA Taskleiste](#umstieg-von-ha-taskleiste). Daten aus deinem Home Assistant gehen dabei nicht mit. Abschaltbar unter **Verhalten → Neue Versionen melden**.
 - Blasse Werte heißen: keine Verbindung, letzter bekannter Stand.
 - Bei Vollbild (Spiel, Video) blendet sich die Anzeige aus (abschaltbar).
+- **Taskleiste oben, links oder rechts** (ab Windows 11 26H2): Die Anzeige folgt ihr an jeden Rand. Links und rechts stehen die Werte untereinander, dort passen meist nur wenige hinein. Mehr Platz gibt es, wenn die Taskleistensymbole in Windows nicht zentriert sind, oder mit wechselnden Werten.
 - **Mehrere Bildschirme**: Unter **Taskleiste → Bildschirm** wählst du den Hauptbildschirm, einen anderen oder alle. Dafür muss Windows die Taskleiste auch dort zeigen: Windows-Einstellungen → Personalisierung → Taskleiste → Verhalten der Taskleiste. Ist der gewählte Bildschirm nicht angeschlossen, erscheint die Anzeige auf dem Hauptbildschirm. Hinweise, Kamerabilder nach einem Auslöser und die Schnellsuche erscheinen immer dort.
 
 ## Nachrichten und Befehle aus Home Assistant

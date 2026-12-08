@@ -98,6 +98,7 @@ What you can control in the panel. Only buttons the device supports are shown:
 - If not everything fits into the free part of the taskbar, the values at the end of the list are dropped first.
 - Faded values mean there is no connection and you see the last known state.
 - The display hides in full screen (can be switched off).
+- **Taskbar at the top, left or right** (Windows 11 26H2 and later): The display follows it to every edge. On the left and right the values are stacked, and usually only a few fit. There is more room if the taskbar icons are not centered in Windows, or with rotating values.
 - **Several displays**: Under **Taskbar → Display** you choose the main display, another one or all of them. Windows has to show the taskbar there too: Windows Settings → Personalization → Taskbar → Taskbar behaviors. If the chosen display is not connected, the values appear on the main display. Notices, camera images shown by a trigger and the quick search always appear there.
 
 ## Report the PC to Home Assistant

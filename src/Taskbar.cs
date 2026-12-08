@@ -4,11 +4,16 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
+using System.Windows.Controls;
 
 namespace HaTaskbar
 {
     [StructLayout(LayoutKind.Sequential)]
-    public struct RECT { public int L, T, R, B; }
+    public struct RECT
+    {
+        public int L, T, R, B;
+        public bool Upright { get { return B - T > R - L; } }  // Taskleiste am linken oder rechten Rand
+    }
 
     public static class Native
     {
@@ -115,6 +120,14 @@ namespace HaTaskbar
             return Native.MonitorFromPoint(p, 2);
         }
 
+        // Rand des Bildschirms, an dem die Leiste steht. Seit Windows 11 26H2 geht wieder jeder.
+        public static Dock Edge(IntPtr bar, RECT b)
+        {
+            RECT m = Screen(bar).Monitor;
+            if (b.Upright) return b.L + b.R < m.L + m.R ? Dock.Left : Dock.Right;
+            return b.T + b.B < m.T + m.B ? Dock.Top : Dock.Bottom;
+        }
+
         public static IntPtr Handle() { return Native.FindWindow("Shell_TrayWnd", null); }
 
         // Deckt das Vordergrundfenster den ganzen Monitor der Taskleiste ab (Spiel, Video)?
@@ -145,16 +158,24 @@ namespace HaTaskbar
             return false;
         }
 
-        // Freie Abschnitte (Pixel, absolut) links vom Infobereich. Laeuft im Hintergrund-Thread.
-        public static List<KeyValuePair<int, int>> Gaps(IntPtr bar)
+        // Freie Abschnitte (Pixel, absolut) vor dem Infobereich, bei senkrechter Leiste von oben nach unten. Laeuft im Hintergrund-Thread.
+        public static List<KeyValuePair<int, int>> Gaps(IntPtr bar, RECT b)
         {
-            RECT b, t;
-            Native.GetWindowRect(bar, out b);
+            RECT t;
+            bool up = b.Upright;
+            int first = up ? b.T : b.L, last = up ? b.B : b.R;
             var cls = new StringBuilder(128);
             Native.GetClassName(bar, cls, 128);
             bool side = cls.ToString() == Side;  // dort sind Uhr und Symbole auch nur Knoepfe, ohne eigenes Fenster
             IntPtr tray = Native.FindWindowEx(bar, IntPtr.Zero, "TrayNotifyWnd", null);
-            int end = side ? b.R : tray != IntPtr.Zero && Native.GetWindowRect(tray, out t) && t.L > b.L ? t.L : b.R - 350;
+            int end = last;
+            if (!side)
+            {
+                int start = tray != IntPtr.Zero && Native.GetWindowRect(tray, out t) ? (up ? t.T : t.L) : 0;
+                if (start > first && start < last) end = start;
+                else if (up) side = true;
+                else end = last - 350;
+            }
 
             var req = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
             req.Add(AutomationElement.BoundingRectangleProperty);
@@ -171,25 +192,26 @@ namespace HaTaskbar
                 foreach (AutomationElement e in found)
                 {
                     var r = e.Cached.BoundingRectangle;
-                    if (r.IsEmpty || r.Width < 2) continue;
+                    if (r.IsEmpty || r.Width < 2 || r.Height < 2) continue;
                     if (e.Cached.AutomationId == "TaskbarFrame") whole = r;
                     else rects.Add(r);
                 }
             }
             // Bei anderer Skalierung als auf dem Hauptbildschirm rechnet Windows Fenstermasse fuer uns um, diese hier aber nicht
-            double zoom = whole.IsEmpty || whole.Width < 1 ? 1 : (b.R - b.L) / whole.Width;
-            double from = zoom == 1 ? b.L : whole.Left;
+            double size = whole.IsEmpty ? 0 : up ? whole.Height : whole.Width;
+            double zoom = size < 1 ? 1 : (last - first) / size;
+            double from = zoom == 1 ? first : up ? whole.Top : whole.Left;
             foreach (var r in rects)
             {
-                int l = (int)(b.L + (r.Left - from) * zoom), right = (int)Math.Ceiling(b.L + (r.Right - from) * zoom);
+                int l = (int)(first + ((up ? r.Top : r.Left) - from) * zoom), right = (int)Math.Ceiling(first + ((up ? r.Bottom : r.Right) - from) * zoom);
                 if (l < end) used.Add(new KeyValuePair<int, int>(l, right));
             }
             // Keine Uhr gefunden: ihren Platz trotzdem frei lassen
-            int unit = b.B - b.T;
-            if (side && !used.Any(u => u.Value > b.R - 5 * unit && u.Value - u.Key > unit / 2)) end = b.R - 4 * unit;
+            int unit = up ? b.R - b.L : b.B - b.T;
+            if (side && !used.Any(u => u.Value > last - 5 * unit && u.Value - u.Key > unit / 2)) end = last - 4 * unit;
             var gaps = new List<KeyValuePair<int, int>>();
             if (used.Count == 0) return gaps;  // Leiste gerade im Aufbau
-            int x = b.L;
+            int x = first;
             foreach (var u in used.OrderBy(k => k.Key))
             {
                 if (u.Key - x >= 60) gaps.Add(new KeyValuePair<int, int>(x, u.Key));
