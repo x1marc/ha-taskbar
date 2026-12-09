@@ -39,6 +39,9 @@ namespace HaTaskbar
         readonly DispatcherTimer hold = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         bool moving;                 // laenger gedrueckt gehalten: die Anzeige haengt an der Maus
         int grabbed, startedAt;      // Pixel entlang der Leiste: Maus und Anfang der Anzeige beim Anfassen
+        double x = -10000, y = -10000;  // Lage auf dem Bildschirm (DIP)
+        bool inside;                 // Unterfenster der Taskleiste (sonst bei Vollbild ein eigenes Fenster)
+        Action finish;               // abmelden und anhalten
 
         public BarWindow(IntPtr own)
         {
@@ -80,8 +83,9 @@ namespace HaTaskbar
                 t.Start();
                 // Beim Beenden abmelden: eine spaete Meldung traefe auf ein geschlossenes Fenster
                 lapse.Tick += delegate { lapse.Stop(); Refresh(); };
-                Closed += delegate
+                finish = delegate
                 {
+                    if (gone) return;
                     gone = true;
                     t.Stop();
                     lapse.Stop();
@@ -90,6 +94,20 @@ namespace HaTaskbar
                     App.Me.Hub.Changed -= changed;
                     if (flyout != null) flyout.Close();
                 };
+                bool leaving = false;
+                Closing += delegate { leaving = true; };
+                Closed += delegate { finish(); };
+                ((HwndSource)PresentationSource.FromVisual(this)).AddHook(
+                    delegate(IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled)
+                    {
+                        if (msg == 0x21 && inside)  // WM_MOUSEACTIVATE: die Taskleiste nicht aktivieren
+                        {
+                            handled = true;
+                            return new IntPtr(3);  // MA_NOACTIVATE
+                        }
+                        if (msg == 0x02 && !leaving) Lose();  // WM_DESTROY ohne Close()
+                        return IntPtr.Zero;
+                    });
                 Rebuild();
             };
         }
@@ -227,8 +245,17 @@ namespace HaTaskbar
             Place();
         }
 
+        // Explorer hat die Taskleiste samt Anzeige abgeraeumt. Endet Explorer hart, kommt dazu keine Nachricht: daher auch Tick().
+        void Lose()
+        {
+            if (gone) return;
+            finish();
+            App.Me.BarLost(this);
+        }
+
         void Tick()
         {
+            if (!Native.IsWindow(hwnd)) { Lose(); return; }
             if (ticks++ % 10 == 0)  // alle 3 s
             {
                 if (Own == IntPtr.Zero)
@@ -274,29 +301,73 @@ namespace HaTaskbar
             if (gone || Application.Current == null) return;
             IntPtr bar = Bar;
             RECT b;
-            bool show = !Off && bar != IntPtr.Zero && Native.GetWindowRect(bar, out b) && (App.Me.Cfg.KeepFullscreen || !Taskbar.FullscreenActive(bar));
+            bool full = bar != IntPtr.Zero && Taskbar.FullscreenActive(bar);
+            bool show = !Off && bar != IntPtr.Zero && Native.GetWindowRect(bar, out b) && (App.Me.Cfg.KeepFullscreen || !full);
             Visibility v = show ? Visibility.Visible : Visibility.Hidden;
             if (Visibility != v) Visibility = v;
             if (!show) return;
+            Embed(!full);  // bei Vollbild liegt die Taskleiste dahinter, die Anzeige soll aber sichtbar bleiben
             Native.GetWindowRect(bar, out b);
             if (b.Upright != upright)
             {
                 gaps.Clear();
-                Left = Top = -10000;  // bis die neue Leiste vermessen ist
+                Put(-10000, -10000);  // bis die neue Leiste vermessen ist
                 Rebuild();
                 ticks = 0;
                 return;
             }
             if (b.T != last.T || b.B != last.B || b.L != last.L || b.R != last.R) Place();
-            if (Taskbar.IsAbove(bar, hwnd))
-                Native.SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x13);  // TOPMOST, ohne Groesse/Position/Fokus
+            if (inside ? Native.GetWindow(hwnd, 3) != IntPtr.Zero : Taskbar.IsAbove(bar, hwnd))
+                Native.SetWindowPos(hwnd, new IntPtr(inside ? 0 : -1), 0, 0, 0, 0, 0x13);  // TOP bzw. TOPMOST, ohne Groesse/Position/Fokus
+        }
+
+        // Start und Suche heben die Taskleiste ueber alle Fenster, die immer oben liegen. Als ihr Unterfenster bleibt die Anzeige sichtbar.
+        // Einhaengen geht nur, solange beide zu sind; sonst beim naechsten Durchlauf.
+        void Embed(bool want)
+        {
+            IntPtr bar = Bar;
+            if (hwnd == IntPtr.Zero || bar == IntPtr.Zero) return;
+            if (want && inside && Native.GetParent(hwnd) != bar)  // neue Taskleiste, die alte blieb stehen
+            {
+                if (Native.SetParent(hwnd, bar) != IntPtr.Zero) Put(x, y);
+                return;
+            }
+            if (want == inside) return;
+            int st = Native.GetWindowLong(hwnd, -16);
+            int popup = unchecked((st & ~0x40000000) | (int)0x80000000), child = unchecked((st & ~(int)0x80000000) | 0x40000000);
+            if (want)
+            {
+                Native.SetWindowLong(hwnd, -16, child);
+                if (Native.SetParent(hwnd, bar) == IntPtr.Zero) { Native.SetWindowLong(hwnd, -16, popup); return; }
+            }
+            else
+            {
+                Native.SetParent(hwnd, IntPtr.Zero);
+                Native.SetWindowLong(hwnd, -16, popup);
+            }
+            inside = want;
+            Put(x, y);
+            Native.SetWindowPos(hwnd, new IntPtr(want ? 0 : -1), 0, 0, 0, 0, 0x13);
+        }
+
+        // Ein Unterfenster liegt relativ zur Taskleiste
+        void Put(double left, double top)
+        {
+            x = left;
+            y = top;
+            if (hwnd == IntPtr.Zero) { Left = left; Top = top; return; }
+            double s = Scale;
+            int px = (int)Math.Round(left * s), py = (int)Math.Round(top * s);
+            RECT b;
+            if (inside && Native.GetWindowRect(Bar, out b)) { px -= b.L; py -= b.T; }
+            Native.SetWindowPos(hwnd, IntPtr.Zero, px, py, 0, 0, 0x15);  // ohne Groesse, Reihenfolge und Fokus
         }
 
         // ---------- Verschieben ----------
 
         int Along(Native.POINT p) { return upright ? p.Y : p.X; }
         double Scale { get { return PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11; } }
-        int Begin { get { return (int)Math.Round((upright ? Top : Left) * Scale); } }
+        int Begin { get { return (int)Math.Round((upright ? y : x) * Scale); } }
 
         // Anfang der Anzeige als Anteil der Taskleiste. So passt er auch nach einem Wechsel von Aufloesung oder Rand.
         public double? Share
@@ -347,7 +418,7 @@ namespace HaTaskbar
             double scale = Scale, at = (startedAt + Along(p) - grabbed) / scale;
             double first = (upright ? b.T : b.L) / scale, end = (upright ? b.B : b.R) / scale - (upright ? Height : Width);
             at = Math.Max(first, Math.Min(end, at));
-            if (upright) Top = at; else Left = at;
+            if (upright) Put(x, at); else Put(at, y);
         }
 
         void Settle()
@@ -440,8 +511,7 @@ namespace HaTaskbar
             double at = right ? high : free ? Math.Max(low, Math.Min(high, wish / scale)) : low;
             Width = upright ? thick : w;
             Height = upright ? w : thick;
-            Left = upright ? b.L / scale : at;
-            Top = upright ? at : b.T / scale;
+            Put(upright ? b.L / scale : at, upright ? at : b.T / scale);
         }
 
         static Deed Now(Item i) { return App.Me.Hub.Status(i.Entity) == Link.Online ? Deed.For(i.Entity, App.Me.Hub.Get(i.Entity)) : null; }
@@ -472,7 +542,7 @@ namespace HaTaskbar
             RECT b;
             Native.GetWindowRect(Bar, out b);
             double scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11;
-            flyout = new Flyout(new Rect(Left, Top, Width, Height), Taskbar.Edge(Bar, b), new Rect(w.L / scale, w.T / scale, (w.R - w.L) / scale, (w.B - w.T) / scale));
+            flyout = new Flyout(new Rect(x, y, Width, Height), Taskbar.Edge(Bar, b), new Rect(w.L / scale, w.T / scale, (w.R - w.L) / scale, (w.B - w.T) / scale));
             flyout.Closed += delegate { flyout = null; };
             flyout.Show();
             flyout.Activate();

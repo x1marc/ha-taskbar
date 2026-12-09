@@ -13,7 +13,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("HA Taskbar")]
-[assembly: AssemblyVersion("1.19.0.0")]
+[assembly: AssemblyVersion("1.19.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace HaTaskbar
@@ -103,6 +103,28 @@ namespace HaTaskbar
             var b = new BarWindow(taskbar);
             Bars.Add(b);
             b.Show();
+        }
+
+        // Explorer hat die Anzeige mit der Taskleiste abgeraeumt: neu anlegen, sobald die Taskleiste wieder da ist
+        public void BarLost(BarWindow old)
+        {
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            t.Tick += delegate
+            {
+                if (Taskbar.Handle() == IntPtr.Zero) return;
+                t.Stop();
+                int i = Bars.IndexOf(old);
+                if (i < 0) return;
+                if (i > 0) Bars.RemoveAt(i);
+                else
+                {
+                    var b = new BarWindow(IntPtr.Zero);
+                    Bars[0] = b;
+                    b.Show();
+                }
+                SyncBars();
+            };
+            t.Start();
         }
 
         public event Action Moved;  // Position per Maus oder Menue geaendert

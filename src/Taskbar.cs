@@ -33,6 +33,9 @@ namespace HaTaskbar
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
         [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] public static extern IntPtr SetParent(IntPtr h, IntPtr parent);
+        [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
         [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
         [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT p, uint f);
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
@@ -180,6 +183,8 @@ namespace HaTaskbar
             var req = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
             req.Add(AutomationElement.BoundingRectangleProperty);
             req.Add(AutomationElement.AutomationIdProperty);
+            req.Add(AutomationElement.ProcessIdProperty);
+            int me = System.Diagnostics.Process.GetCurrentProcess().Id;  // unsere Anzeige haengt selbst in der Taskleiste
             var used = new List<KeyValuePair<int, int>>();
             var rects = new List<System.Windows.Rect>();
             AutomationElement root = AutomationElement.FromHandle(bar);  // vor Activate(), sonst nicht durchsuchbar
@@ -192,7 +197,7 @@ namespace HaTaskbar
                 foreach (AutomationElement e in found)
                 {
                     var r = e.Cached.BoundingRectangle;
-                    if (r.IsEmpty || r.Width < 2 || r.Height < 2) continue;
+                    if (r.IsEmpty || r.Width < 2 || r.Height < 2 || e.Cached.ProcessId == me) continue;
                     if (e.Cached.AutomationId == "TaskbarFrame") whole = r;
                     else rects.Add(r);
                 }
