@@ -167,7 +167,7 @@ namespace HaTaskbar
                 if (x < 0 || x > 1) continue;
                 double px = Math.Round(X(x));
                 Rule(px, 6 + height, px, 10 + height);
-                TextBlock l = Small(curve.Hours > 24 && t.Hour == 0 ? t.ToString(L.English ? "ddd d" : "ddd d.", L.Culture) : t.ToString("HH:mm", L.Culture));
+                TextBlock l = Small(curve.Hours > 24 && t.Hour == 0 ? t.ToString(L.German ? "ddd d." : "ddd d", L.Culture) : t.ToString("HH:mm", L.Culture));
                 double w = l.DesiredSize.Width, at = px - w / 2;
                 if (at < free || at + w > total) continue;
                 Put(l, at, 12 + height);

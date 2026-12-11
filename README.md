@@ -1,8 +1,8 @@
 # HA Taskbar
 
-**Deutsch** | [English](README.en.md)
+**Deutsch** | [English](README.en.md) | [Українська](README.uk.md)
 
-Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste und steuert Lichter, Heizung, Rollläden, Musik und mehr. Eine einzelne EXE, nichts zu installieren. Oberfläche auf Deutsch und Englisch.
+Zeigt Werte aus Home Assistant live in der Windows-11-Taskleiste und steuert Lichter, Heizung, Rollläden, Musik und mehr. Eine einzelne EXE, nichts zu installieren. Oberfläche auf Deutsch, Englisch und Ukrainisch.
 
 <a href="https://buymeacoffee.com/x1marc"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="36"></a>
 
@@ -94,7 +94,7 @@ Bis Version 1.15.1 hieß die App HA Taskleiste. So behältst du deine Einstellun
 - Jeder Wert hat unter **Werte → Mehr** eigene Optionen: Symbol, Farbe, Attribut statt Zustand, Nachkommastellen, Einheit, Warnung und Alarm (ab, bis oder bei Text), Hinweise dazu, nur bei Warnung oder Alarm in der Leiste, im Aufklappfenster weglassen.
 - **Taskleiste**: Position, Schriftgröße, Abstand, Namen, Trennlinien, Hintergrund. **Verhalten**: Autostart, Klick-Aktion, Startseite in Home Assistant, Vollbild.
 - Hinweise erscheinen beim Wechsel in Warnung oder Alarm, je Stufe höchstens alle 10 Minuten pro Wert. Sie hängen nicht von den Windows-Benachrichtigungen ab. Wie lange sie stehen bleiben, steht unter **Verhalten** in **Benachrichtigungen anzeigen für** und **Alarm anzeigen für**.
-- **Sprache**: Deutsch oder Englisch unter **Verhalten → Sprache**. Beim ersten Start gilt die Sprache von Windows. Die Namen deiner Werte bleiben, wie sie sind.
+- **Sprache**: Deutsch, Englisch oder Ukrainisch unter **Verhalten → Sprache**. Beim ersten Start gilt die Sprache von Windows. Die Namen deiner Werte bleiben, wie sie sind.
 - **Neue Versionen**: Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach und zeigt jede neue Version einmal an. **Jetzt installieren** lädt sie, vergleicht die Datei mit der Prüfsumme von GitHub, ersetzt die alte und startet neu. Deine Einstellungen bleiben. Ohne deinen Klick lädt oder ersetzt die App nichts. Versionen bis 1.15.1 können das noch nicht, siehe [Umstieg von HA Taskleiste](#umstieg-von-ha-taskleiste). Daten aus deinem Home Assistant gehen dabei nicht mit. Abschaltbar unter **Verhalten → Neue Versionen melden**.
 - Blasse Werte heißen: keine Verbindung, letzter bekannter Stand.
 - Bei Vollbild (Spiel, Video) blendet sich die Anzeige aus (abschaltbar).
@@ -222,7 +222,7 @@ data:
 - Kurven kommen aus der Langzeitstatistik, ohne Statistik aus dem Verlauf. Die PC-Meldung nutzt die Schnittstelle der Handy-App (`mobile_app`). Nachrichten kommen über die bestehende WebSocket-Verbindung, nicht über einen Dienst im Internet.
 - `config.json` liegt neben der EXE. Die Anmeldung darin ist mit deinem Windows-Konto verschlüsselt (DPAPI) und auf anderen PCs unbrauchbar. Widerrufen: HA-Profil → Sicherheit.
 
-- Die deutschen Texte stehen im Code, die englischen in `src/English.cs`. Fehlt dort einer, erscheint er auf Deutsch. `py test\uebersetzung.py` nennt die fehlenden.
+- Die deutschen Texte stehen im Code, die englischen in `src/English.cs`, die ukrainischen in `src/Ukrainian.cs`. Fehlt dort einer, erscheint er auf Deutsch. `py test\uebersetzung.py` nennt die fehlenden.
 
 ## Selbst bauen
 

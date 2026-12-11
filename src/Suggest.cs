@@ -25,19 +25,19 @@ namespace HaTaskbar
         static readonly Kind[] Kinds = {
             new Kind { Title = "Wetter", Icon = "cloud", Ticked = 1, Bar = true, Fits = (d, c, s) => d == "weather" && s.N("temperature") != null },
             new Kind { Title = "Temperatur", Icon = "temp", Ticked = 2, Bar = true, Fits = (d, c, s) => d == "sensor" && c == "temperature",
-                Good = "wohn|living|aussen|außen|outdoor|outside|draußen|draussen|schlaf|bedroom|bad|bath",
-                Bad = "cpu|prozessor|processor|chip|soc|gpu|disk|ssd|nvme|festplatte|board|router|fritz|device|gerät|geraet|batter|akku|inverter|wechselrichter|kühl|kuehl|kuhl|fridge|gefrier|freez|vorlauf|rücklauf|rucklauf|flow|boiler|warmwasser|water|dew|taupunkt|gefühlt|gefuhlt|feels|apparent|target|shelly|awtrix|forecast|vorhersage|\\b(soll|min|max)\\b" },
+                Good = "wohn|living|aussen|außen|outdoor|outside|draußen|draussen|schlaf|bedroom|bad|bath|вітальн|надвор|вулиц|зовні|спальн|ванн",
+                Bad = "cpu|prozessor|processor|chip|soc|gpu|disk|ssd|nvme|festplatte|board|router|fritz|device|gerät|geraet|batter|akku|inverter|wechselrichter|kühl|kuehl|kuhl|fridge|gefrier|freez|vorlauf|rücklauf|rucklauf|flow|boiler|warmwasser|water|dew|taupunkt|gefühlt|gefuhlt|feels|apparent|target|shelly|awtrix|forecast|vorhersage|процесор|диск|роутер|пристр|батаре|акумул|інвертор|холодильн|морозил|бойлер|точка роси|відчува|прогноз|\\b(soll|min|max)\\b" },
             new Kind { Title = "Strom", Icon = "bolt", Ticked = 1, Bar = true, Fits = (d, c, s) => d == "sensor" && c == "power",
-                Good = "netz|grid|bezug|gesamt|total|haus|house|home|verbrauch|consumption", Bad = "\\b(min|max|limit|peak|rated)\\b" },
-            new Kind { Title = "Luft", Icon = "leaf", Ticked = 1, Bar = true, Fits = (d, c, s) => d == "sensor" && (c == "carbon_dioxide" || c == "humidity"), Good = "co2|kohlendioxid|carbon" },
+                Good = "netz|grid|bezug|gesamt|total|haus|house|home|verbrauch|consumption|мереж|загальн|будин|дім|спожив", Bad = "\\b(min|max|limit|peak|rated)\\b" },
+            new Kind { Title = "Luft", Icon = "leaf", Ticked = 1, Bar = true, Fits = (d, c, s) => d == "sensor" && (c == "carbon_dioxide" || c == "humidity"), Good = "co2|kohlendioxid|carbon|вуглекисл" },
             new Kind { Title = "Heizung", Icon = "temp", Ticked = 1, Fits = (d, c, s) => d == "climate" },
-            new Kind { Title = "Licht", Icon = "bulb", Ticked = 3, Fits = (d, c, s) => d == "light", Bad = "\\bled\\b|status|indicator|display" },
+            new Kind { Title = "Licht", Icon = "bulb", Ticked = 3, Fits = (d, c, s) => d == "light", Bad = "\\bled\\b|status|indicator|display|індикатор|дисплей" },
             new Kind { Title = "Türen, Fenster und Tore", Icon = "lock", Ticked = 2,
                 Fits = (d, c, s) => d == "lock" || d == "cover" && Gate(c) || d == "binary_sensor" && (c == "door" || c == "window" || c == "opening" || c == "garage_door"),
-                Good = "haust|front|garage|eingang|entrance" },
+                Good = "haust|front|garage|eingang|entrance|вхідн|гараж" },
             new Kind { Title = "Rollläden", Icon = "home", Ticked = 1, Fits = (d, c, s) => d == "cover" && !Gate(c) },
             new Kind { Title = "Musik und Fernseher", Icon = "music", Ticked = 1, Fits = (d, c, s) => d == "media_player" },
-            new Kind { Title = "Kameras", Icon = "camera", Ticked = 1, Fits = (d, c, s) => d == "camera", Bad = "\\b(map|karte|snapshot)\\b|roborock|vacuum|saug" } };
+            new Kind { Title = "Kameras", Icon = "camera", Ticked = 1, Fits = (d, c, s) => d == "camera", Bad = "\\b(map|karte|snapshot)\\b|roborock|vacuum|saug|пилосос|карта" } };
 
         static bool Gate(string c) { return c == "garage" || c == "gate" || c == "door"; }
 

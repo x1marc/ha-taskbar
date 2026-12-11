@@ -48,7 +48,7 @@ namespace HaTaskbar
             }
             if (d == "media_player")
             {
-                if (now == "playing") return s.Can(1) ? new Deed { Text = "Pause", Domain = d, Service = "media_pause" } : s.Can(4096) ? new Deed { Text = L.T("Anhalten"), Domain = d, Service = "media_stop" } : null;
+                if (now == "playing") return s.Can(1) ? new Deed { Text = L.T("Pause"), Domain = d, Service = "media_pause" } : s.Can(4096) ? new Deed { Text = L.T("Anhalten"), Domain = d, Service = "media_stop" } : null;
                 if (now == "off" || now == "standby") return s.Can(128) ? new Deed { Text = L.T("Einschalten"), Domain = d, Service = "turn_on" } : null;
                 return s.Can(16384) ? new Deed { Text = L.T("Abspielen"), Domain = d, Service = "media_play" } : null;
             }

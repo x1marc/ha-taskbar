@@ -1,8 +1,8 @@
 # HA Taskbar
 
-[Deutsch](README.md) | **English**
+[Deutsch](README.md) | **English** | [Українська](README.uk.md)
 
-Shows live Home Assistant values in the Windows 11 taskbar and controls lights, heating, blinds, music and more. A single EXE, nothing to install. Interface in English and German. ("Taskleiste" is German for taskbar.)
+Shows live Home Assistant values in the Windows 11 taskbar and controls lights, heating, blinds, music and more. A single EXE, nothing to install. Interface in English, German and Ukrainian. ("Taskleiste" is German for taskbar.)
 
 <a href="https://buymeacoffee.com/x1marc"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="36"></a>
 
@@ -43,7 +43,7 @@ gh attestation verify HATaskbar.exe --repo x1marc/ha-taskbar
 4. Right-click the display → **Start with Windows**.
 5. For a laptop on the road, if your Home Assistant can be reached from outside: enter the second address under **Connection → When away**, for example the one from Nabu Casa, and click **Apply**.
 
-The app starts in German if Windows is in German, otherwise in English. You can change it under **Behavior → Language**.
+The app starts in German if Windows is in German, in Ukrainian if Windows is in Ukrainian, otherwise in English. You can change it under **Behavior → Language**.
 
 ### Moving from HA Taskleiste
 
@@ -213,7 +213,7 @@ data:
 - Windows 11 does not allow taskbar extensions. The display is a transparent window of its own, placed over a free part of the taskbar.
 - Values arrive over WebSocket, and only for the entities you selected.
 - `config.json` sits next to the EXE. The sign-in inside is encrypted with your Windows account (DPAPI) and useless on other PCs. To revoke it: HA profile → Security.
-- The code and its comments are in German. The English texts are in `src/English.cs`, and `py test\uebersetzung.py` lists missing ones.
+- The code and its comments are in German. The English texts are in `src/English.cs`, the Ukrainian ones in `src/Ukrainian.cs`, and `py test\uebersetzung.py` lists missing ones.
 
 ## Build it yourself
 

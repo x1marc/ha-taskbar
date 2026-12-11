@@ -68,7 +68,7 @@ namespace HaTaskbar
             tabs.Items.Add(Tab(L.T("Taskleiste"), Look()));
             tabs.Items.Add(Tab(L.T("Aufklappfenster"), PanelTab()));
             tabs.Items.Add(Tab(L.T("Tasten"), KeyTab()));
-            tabs.Items.Add(Tab("PC", PcTab()));
+            tabs.Items.Add(Tab(L.T("PC"), PcTab()));
             tabs.Items.Add(Tab(L.T("Verhalten"), Behaviour()));
             tabs.Items.Add(Tab(L.T("Sicherung"), Backup()));
             tabs.Items.Add(Tab(L.T("Verbindung"), Connection()));
@@ -184,7 +184,7 @@ namespace HaTaskbar
             Action moved = delegate { side.SelectedIndex = Array.FindIndex(Sides, o => o[0] == cfg.Side); };
             App.Me.Moved += moved;
             Closed += delegate { App.Me.Moved -= moved; };
-            p.Children.Add(Setting("Position", L.T("Zum Verschieben die Anzeige in der Taskleiste mindestens 3 Sekunden gedrückt halten, bis ein Rahmen erscheint, dann ziehen. Steht die Taskleiste am linken oder rechten Rand, heißt Links oben und Rechts unten."), side));
+            p.Children.Add(Setting(L.T("Position"), L.T("Zum Verschieben die Anzeige in der Taskleiste mindestens 3 Sekunden gedrückt halten, bis ein Rahmen erscheint, dann ziehen. Steht die Taskleiste am linken oder rechten Rand, heißt Links oben und Rechts unten."), side));
             p.Children.Add(Setting(L.T("Schriftgröße"), null, Pick(Sizes, cfg.Size, v => cfg.Size = v)));
             p.Children.Add(Setting(L.T("Abstand"), L.T("Platz zwischen den Werten"), Pick(Spacings, cfg.Spacing, v => cfg.Spacing = v)));
             p.Children.Add(Setting(L.T("Namen anzeigen"), L.T("Ausgeschaltet steht nur der Wert da, so passt mehr in die Leiste"), Switch(!cfg.HideLabels, v => cfg.HideLabels = !v)));
@@ -524,7 +524,7 @@ namespace HaTaskbar
         StackPanel Behaviour()
         {
             var p = new StackPanel();
-            p.Children.Add(Setting(L.T("Sprache"), L.English ? "Sprache der App" : "Language", Pick(L.Choices, L.English ? "en" : "de", v =>
+            p.Children.Add(Setting(L.T("Sprache"), L.English ? "Sprache der App" : "Language", Pick(L.Choices, L.Code, v =>
             {
                 cfg.Language = v;
                 Dispatcher.BeginInvoke(new Action(App.Me.ChangeLanguage));  // dieses Fenster wird dabei ersetzt

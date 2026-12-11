@@ -190,7 +190,7 @@ namespace HaTaskbar
 
         UIElement NoteRow(Note n)
         {
-            TextBlock time = App.Text(n.Time.ToString(n.Time.Date == DateTime.Today ? "HH:mm" : L.English ? "d MMM HH:mm" : "dd.MM. HH:mm", L.Culture), 12, "Dim");
+            TextBlock time = App.Text(n.Time.ToString(n.Time.Date == DateTime.Today ? "HH:mm" : L.German ? "dd.MM. HH:mm" : "d MMM HH:mm", L.Culture), 12, "Dim");
             time.Margin = new Thickness(8, 0, 4, 0);
             DockPanel.SetDock(time, Dock.Right);
             var delete = new Button { Content = "✕", Width = 26, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, -4, -6, -4), ToolTip = L.T("Nachricht löschen") };

@@ -7,18 +7,18 @@ namespace HaTaskbar
 {
     public static class Format
     {
-        // Zustaende: deutsch, englisch. Nicht ueber L.T, weil dasselbe deutsche Wort Verschiedenes heissen kann.
+        // Zustaende: deutsch, englisch, ukrainisch. Nicht ueber L.T, weil dasselbe deutsche Wort Verschiedenes heissen kann.
         static readonly Dictionary<string, string[]> Words = new Dictionary<string, string[]> {
-            {"on",Both("An","On")},{"off",Both("Aus","Off")},{"open",Both("Offen","Open")},{"closed",Both("Zu","Closed")},{"opening",Both("Öffnet","Opening")},
-            {"closing",Both("Schließt","Closing")},{"locked",Both("Verriegelt","Locked")},{"unlocked",Both("Offen","Unlocked")},{"locking",Both("Verriegelt …","Locking")},{"unlocking",Both("Entriegelt …","Unlocking")},
-            {"jammed",Both("Klemmt","Jammed")},{"home",Both("Zuhause","Home")},{"not_home",Both("Unterwegs","Away")},{"heat",Both("Heizen","Heating")},{"cool",Both("Kühlen","Cooling")},
-            {"heat_cool",Both("Heizen/Kühlen","Heat/cool")},{"dry",Both("Entfeuchten","Drying")},{"fan_only",Both("Lüften","Fan only")},{"auto",Both("Auto","Auto")},{"idle",Both("Bereit","Idle")},{"playing",Both("Läuft","Playing")},{"paused",Both("Pause","Paused")},{"buffering",Both("Lädt","Buffering")},
-            {"standby",Both("Standby","Standby")},{"docked",Both("Ladestation","Docked")},{"cleaning",Both("Reinigt","Cleaning")},{"returning",Both("Fährt zurück","Returning")},{"error",Both("Fehler","Error")},
-            {"sunny",Both("Sonnig","Sunny")},{"clear-night",Both("Klar","Clear")},{"cloudy",Both("Bewölkt","Cloudy")},{"partlycloudy",Both("Teils bewölkt","Partly cloudy")},{"rainy",Both("Regen","Rain")},
-            {"pouring",Both("Starkregen","Heavy rain")},{"snowy",Both("Schnee","Snow")},{"snowy-rainy",Both("Schneeregen","Sleet")},{"fog",Both("Nebel","Fog")},{"windy",Both("Windig","Windy")},
-            {"windy-variant",Both("Windig","Windy")},{"hail",Both("Hagel","Hail")},{"lightning",Both("Gewitter","Thunderstorm")},{"lightning-rainy",Both("Gewitter","Thunderstorm")},{"exceptional",Both("Unwetter","Severe weather")} };
+            {"on",All("An","On","Увімк.")},{"off",All("Aus","Off","Вимк.")},{"open",All("Offen","Open","Відчинено")},{"closed",All("Zu","Closed","Зачинено")},{"opening",All("Öffnet","Opening","Відчиняється")},
+            {"closing",All("Schließt","Closing","Зачиняється")},{"locked",All("Verriegelt","Locked","Замкнено")},{"unlocked",All("Offen","Unlocked","Відімкнено")},{"locking",All("Verriegelt …","Locking","Замикається …")},{"unlocking",All("Entriegelt …","Unlocking","Відмикається …")},
+            {"jammed",All("Klemmt","Jammed","Заклинило")},{"home",All("Zuhause","Home","Вдома")},{"not_home",All("Unterwegs","Away","Не вдома")},{"heat",All("Heizen","Heating","Обігрів")},{"cool",All("Kühlen","Cooling","Охолодження")},
+            {"heat_cool",All("Heizen/Kühlen","Heat/cool","Обігрів/охолодження")},{"dry",All("Entfeuchten","Drying","Осушення")},{"fan_only",All("Lüften","Fan only","Вентиляція")},{"auto",All("Auto","Auto","Авто")},{"idle",All("Bereit","Idle","Очікування")},{"playing",All("Läuft","Playing","Відтворення")},{"paused",All("Pause","Paused","Пауза")},{"buffering",All("Lädt","Buffering","Буферизація")},
+            {"standby",All("Standby","Standby","Режим очікування")},{"docked",All("Ladestation","Docked","На док-станції")},{"cleaning",All("Reinigt","Cleaning","Прибирає")},{"returning",All("Fährt zurück","Returning","Повертається")},{"error",All("Fehler","Error","Помилка")},
+            {"sunny",All("Sonnig","Sunny","Сонячно")},{"clear-night",All("Klar","Clear","Ясно")},{"cloudy",All("Bewölkt","Cloudy","Хмарно")},{"partlycloudy",All("Teils bewölkt","Partly cloudy","Мінлива хмарність")},{"rainy",All("Regen","Rain","Дощ")},
+            {"pouring",All("Starkregen","Heavy rain","Злива")},{"snowy",All("Schnee","Snow","Сніг")},{"snowy-rainy",All("Schneeregen","Sleet","Мокрий сніг")},{"fog",All("Nebel","Fog","Туман")},{"windy",All("Windig","Windy","Вітряно")},
+            {"windy-variant",All("Windig","Windy","Вітряно")},{"hail",All("Hagel","Hail","Град")},{"lightning",All("Gewitter","Thunderstorm","Гроза")},{"lightning-rainy",All("Gewitter","Thunderstorm","Гроза")},{"exceptional",All("Unwetter","Severe weather","Негода")} };
 
-        static string[] Both(string de, string en) { return new[] { de, en }; }
+        static string[] All(string de, string en, string uk) { return new[] { de, en, uk }; }
 
         // Zeichen aus der Windows-Schrift "Segoe Fluent Icons"
         public static readonly string[][] Icons = {
@@ -119,7 +119,7 @@ namespace HaTaskbar
             if (n == null)
             {
                 string[] w = Word(i, s, raw);
-                return w == null ? Moment(i, s, raw) ?? raw : w[L.English ? 1 : 0];
+                return w == null ? Moment(i, s, raw) ?? raw : w[L.Index];
             }
 
             double v = n.Value;
@@ -160,9 +160,9 @@ namespace HaTaskbar
             {
                 bool on = raw == "on";
                 string dc = s.A("device_class");
-                if (dc == "door" || dc == "window" || dc == "opening" || dc == "garage_door") return on ? Both("Offen", "Open") : Both("Zu", "Closed");
-                if (dc == "motion" || dc == "occupancy" || dc == "presence") return on ? Both("Erkannt", "Detected") : Both("Frei", "Clear");
-                if (dc == "moisture") return on ? Both("Nass", "Wet") : Both("Trocken", "Dry");
+                if (dc == "door" || dc == "window" || dc == "opening" || dc == "garage_door") return on ? All("Offen", "Open", "Відчинено") : All("Zu", "Closed", "Зачинено");
+                if (dc == "motion" || dc == "occupancy" || dc == "presence") return on ? All("Erkannt", "Detected", "Виявлено") : All("Frei", "Clear", "Вільно");
+                if (dc == "moisture") return on ? All("Nass", "Wet", "Мокро") : All("Trocken", "Dry", "Сухо");
             }
             return Words.TryGetValue(raw, out w) ? w : null;
         }
@@ -173,7 +173,7 @@ namespace HaTaskbar
             if (!string.IsNullOrEmpty(i.Attribute) || s.A("device_class") != "timestamp" ||
                 !DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) return null;
             DateTime l = t.LocalDateTime;
-            return l.ToString(l.Date == DateTime.Today ? "HH:mm" : L.English ? "d MMM HH:mm" : "dd.MM. HH:mm", L.Culture);
+            return l.ToString(l.Date == DateTime.Today ? "HH:mm" : L.German ? "dd.MM. HH:mm" : "d MMM HH:mm", L.Culture);
         }
 
         // 0 = in Ordnung, 1 = Warnung, 2 = Alarm, null = Wert gerade unbekannt

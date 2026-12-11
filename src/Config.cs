@@ -58,7 +58,7 @@ namespace HaTaskbar
     public class Config : Home
     {
         public List<Home> More { get; set; }     // weitere Systeme, z. B. in der Ferienwohnung
-        public string Language { get; set; }     // "de" | "en", leer = wie Windows
+        public string Language { get; set; }     // "de" | "en" | "uk", leer = wie Windows
         public bool NoUpdateCheck { get; set; }
         public string UpdateSeen { get; set; }   // diese neue Version wurde schon gemeldet
         public string Side { get; set; }         // "left" | "right" | "free"
@@ -164,7 +164,7 @@ namespace HaTaskbar
                 h.Url2 = NormalizeUrl(h.Url2);
                 if (h.Url == null) h.Secret = null;
             }
-            if (c.Language != "de" && c.Language != "en") c.Language = null;
+            if (!L.Known(c.Language)) c.Language = null;
             if (c.Side != "right" && c.Side != "free") c.Side = "left";
             if (!(c.SidePos >= 0 && c.SidePos <= 1)) c.SidePos = null;
             if (c.Screen == "") c.Screen = null;
