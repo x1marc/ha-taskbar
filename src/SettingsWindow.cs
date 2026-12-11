@@ -40,7 +40,8 @@ namespace HaTaskbar
         readonly StackPanel groups = new StackPanel();
         readonly TextBlock groupNote = App.Text("", 13, "Dim");
         readonly StackPanel items = new StackPanel();
-        readonly HashSet<Item> open = new HashSet<Item>();
+        readonly HashSet<Item> open = new HashSet<Item>();  // hoechstens einer: "Mehr" schliesst den vorigen
+        Action shut;                                          // schliesst den offenen Wert
         readonly TextBox search = new TextBox();
         readonly StackPanel results = new StackPanel();
         readonly DispatcherTimer apply = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -167,7 +168,7 @@ namespace HaTaskbar
             search.ToolTip = L.T("Name oder Entitäts-ID eingeben");
             AutomationProperties.SetName(search, L.T("Entität suchen und hinzufügen"));
             p.Children.Add(results);
-            p.Children.Add(Wrap(L.T("Der Schalter zeigt den Wert in der Taskleiste. Was oben steht, hat bei wenig Platz Vorrang. „Mehr“ öffnet Symbol, Farbe, Warnung und weitere Optionen.")));
+            p.Children.Add(Wrap(L.T("Der Schalter zeigt den Wert in der Taskleiste. Was oben steht, hat bei wenig Platz Vorrang. Zum Verschieben den Griff rechts gedrückt halten und ziehen. „Mehr“ öffnet Symbol, Farbe, Warnung und weitere Optionen.")));
             p.Children.Add(items);
             return p;
         }
@@ -761,11 +762,12 @@ namespace HaTaskbar
         void BuildItems()
         {
             items.Children.Clear();
+            shut = null;
             if (cfg.Items.Count == 0) items.Children.Add(Wrap(L.T("Noch keine Werte. Suche oben nach einem Gerät oder klicke auf „Vorschläge“.")));
-            for (int n = 0; n < cfg.Items.Count; n++) items.Children.Add(ItemRow(cfg.Items[n], n));
+            foreach (Item i in cfg.Items) items.Children.Add(ItemRow(i));
         }
 
-        UIElement ItemRow(Item i, int n)
+        UIElement ItemRow(Item i)
         {
             var d = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             CheckBox bar = Switch(i.Bar, v => i.Bar = v);
@@ -783,16 +785,26 @@ namespace HaTaskbar
 
             var box = new StackPanel();
             AddRight(d, "✕", L.T("Entfernen"), true, delegate { cfg.Items.Remove(i); open.Remove(i); BuildItems(); Later(); });
-            AddRight(d, "↓", L.T("Nach unten"), n < cfg.Items.Count - 1, delegate { MoveItem(n, n + 1); });
-            AddRight(d, "↑", L.T("Nach oben"), n > 0, delegate { MoveItem(n, n - 1); });
+            Grip(d, box, i);
             Button more = null;
+            Action close = delegate
+            {
+                if (!open.Remove(i)) return;
+                box.Children.RemoveAt(1);
+                more.Content = L.T("Mehr");
+            };
             more = AddRight(d, open.Contains(i) ? L.T("Weniger") : L.T("Mehr"), L.T("Weitere Optionen für {0}", i.Name), true, delegate
             {
-                if (open.Remove(i)) box.Children.RemoveAt(1);
-                else { open.Add(i); box.Children.Add(Details(i, icon)); }
-                more.Content = open.Contains(i) ? L.T("Weniger") : L.T("Mehr");
+                if (open.Contains(i)) { close(); shut = null; return; }
+                if (shut != null) shut();
+                open.Add(i);
+                shut = close;
+                box.Children.Add(Details(i, icon));
+                more.Content = L.T("Weniger");
+                Dispatcher.BeginInvoke(new Action(box.BringIntoView), DispatcherPriority.Loaded);  // der vorige kann darueber zugeklappt sein
             });
             more.Width = 76;
+            if (open.Contains(i)) shut = close;
             TextBlock id = App.Text(App.Me.Hub.Label(i.Entity), 12, "Dim");
             id.Margin = new Thickness(10, 0, 10, 0);
             id.ToolTip = App.Me.Hub.Label(i.Entity);
@@ -989,13 +1001,85 @@ namespace HaTaskbar
             return b;
         }
 
-        void MoveItem(int from, int to)
+        // Griff zum Verschieben: gedrueckt halten und ziehen, oder mit Pfeil hoch/runter
+        void Grip(DockPanel d, StackPanel box, Item i)
         {
-            Item i = cfg.Items[from];
-            cfg.Items.RemoveAt(from);
-            cfg.Items.Insert(to, i);
-            BuildItems();
-            Later();
+            TextBlock glyph = App.IconText("\uE76F", 16, "Fg");  // GripperBarHorizontal
+            var grip = new Button { Width = 34, Cursor = Cursors.SizeNS, ToolTip = L.T("Ziehen zum Verschieben"), Content = glyph };
+            grip.SetResourceReference(StyleProperty, "Quiet");
+            AutomationProperties.SetName(grip, L.T("{0} verschieben", i.Name));
+            DockPanel.SetDock(grip, Dock.Right);
+            d.Children.Add(grip);
+
+            bool dragging = false;
+            ScrollViewer view = null;
+            var roll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+            Action follow = delegate
+            {
+                if (view != null)
+                {
+                    double y = Mouse.GetPosition(view).Y;  // am Rand weiterrollen, auch ohne Mausbewegung
+                    if (y < 30) view.ScrollToVerticalOffset(view.VerticalOffset - 14);
+                    else if (y > view.ActualHeight - 30) view.ScrollToVerticalOffset(view.VerticalOffset + 14);
+                }
+                double at = Mouse.GetPosition(items).Y;
+                int target = 0;
+                foreach (UIElement e in items.Children)
+                {
+                    var f = e as FrameworkElement;
+                    if (e == box || f == null) continue;
+                    if (at > f.TranslatePoint(new Point(0, 0), items).Y + f.ActualHeight / 2) target++;
+                }
+                Shift(box, target);
+            };
+            roll.Tick += delegate { follow(); };
+            grip.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)  // vor dem Knopf selbst, der sonst die Maus faengt
+            {
+                grip.Focus();
+                if (!grip.CaptureMouse()) return;
+                dragging = true;
+                e.Handled = true;
+                for (DependencyObject o = items; o != null && view == null; o = System.Windows.Media.VisualTreeHelper.GetParent(o)) view = o as ScrollViewer;
+                box.SetResourceReference(Panel.BackgroundProperty, "Hover");
+                roll.Start();
+            };
+            grip.PreviewMouseMove += delegate { if (dragging) follow(); };
+            grip.PreviewMouseLeftButtonUp += delegate { if (dragging) grip.ReleaseMouseCapture(); };
+            grip.LostMouseCapture += delegate
+            {
+                if (!dragging) return;
+                dragging = false;
+                roll.Stop();
+                box.Background = null;
+                Later();
+            };
+            grip.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key != Key.Up && e.Key != Key.Down) return;
+                e.Handled = true;
+                Shift(box, items.Children.IndexOf(box) + (e.Key == Key.Up ? -1 : 1));
+                box.BringIntoView();
+                Later();
+            };
+        }
+
+        // Tauscht die Nachbarn um die gezogene Zeile herum. Die Zeile selbst bleibt im Baum, sonst verloere der Griff die Maus.
+        void Shift(StackPanel box, int target)
+        {
+            int at = items.Children.IndexOf(box);
+            target = Math.Max(0, Math.Min(Math.Min(items.Children.Count, cfg.Items.Count) - 1, target));
+            if (at < 0) return;
+            while (at != target)
+            {
+                int next = at + Math.Sign(target - at);
+                UIElement other = items.Children[next];
+                items.Children.RemoveAt(next);
+                items.Children.Insert(at, other);
+                Item swap = cfg.Items[next];
+                cfg.Items[next] = cfg.Items[at];
+                cfg.Items[at] = swap;
+                at = next;
+            }
         }
 
         int asked;
