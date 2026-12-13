@@ -263,10 +263,10 @@ namespace HaTaskbar
         {
             groups.Children.Clear();
             groupNote.Visibility = groupNote.Text == "" ? Visibility.Collapsed : Visibility.Visible;
-            for (int n = 0; n < cfg.Groups.Count; n++) groups.Children.Add(GroupRow(cfg.Groups[n], n));
+            foreach (Group g in cfg.Groups) groups.Children.Add(GroupRow(g));
         }
 
-        UIElement GroupRow(Group g, int n)
+        UIElement GroupRow(Group g)
         {
             var d = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             var name = new TextBox { Text = g.Name, Width = 220 };
@@ -290,8 +290,8 @@ namespace HaTaskbar
                 cfg.Groups.Remove(g);
                 GroupsChanged();
             });
-            AddRight(d, "↓", L.T("Nach unten"), n < cfg.Groups.Count - 1, delegate { cfg.Groups.Remove(g); cfg.Groups.Insert(n + 1, g); GroupsChanged(); });
-            AddRight(d, "↑", L.T("Nach oben"), n > 0, delegate { cfg.Groups.Remove(g); cfg.Groups.Insert(n - 1, g); GroupsChanged(); });
+            // Die Auswahl unter Werte → Mehr zeigt die Gruppen in derselben Reihenfolge
+            Grip(d, d, groups, cfg.Groups, g.Name, delegate { BuildItems(); Later(); });
             TextBlock who = App.Text(string.Join(", ", cfg.Items.Where(i => i.Group == g.Name).Select(i => i.Name ?? i.Entity)), 12, "Dim");
             who.Margin = new Thickness(10, 0, 10, 0);
             d.Children.Add(who);
@@ -785,7 +785,7 @@ namespace HaTaskbar
 
             var box = new StackPanel();
             AddRight(d, "✕", L.T("Entfernen"), true, delegate { cfg.Items.Remove(i); open.Remove(i); BuildItems(); Later(); });
-            Grip(d, box, i);
+            Grip(d, box, items, cfg.Items, i.Name, Later);
             Button more = null;
             Action close = delegate
             {
@@ -1002,12 +1002,12 @@ namespace HaTaskbar
         }
 
         // Griff zum Verschieben: gedrueckt halten und ziehen, oder mit Pfeil hoch/runter
-        void Grip(DockPanel d, StackPanel box, Item i)
+        void Grip<T>(DockPanel d, Panel box, Panel list, List<T> data, string title, Action done)
         {
             TextBlock glyph = App.IconText("\uE76F", 16, "Fg");  // GripperBarHorizontal
             var grip = new Button { Width = 34, Cursor = Cursors.SizeNS, ToolTip = L.T("Ziehen zum Verschieben"), Content = glyph };
             grip.SetResourceReference(StyleProperty, "Quiet");
-            AutomationProperties.SetName(grip, L.T("{0} verschieben", i.Name));
+            AutomationProperties.SetName(grip, L.T("{0} verschieben", title));
             DockPanel.SetDock(grip, Dock.Right);
             d.Children.Add(grip);
 
@@ -1022,15 +1022,15 @@ namespace HaTaskbar
                     if (y < 30) view.ScrollToVerticalOffset(view.VerticalOffset - 14);
                     else if (y > view.ActualHeight - 30) view.ScrollToVerticalOffset(view.VerticalOffset + 14);
                 }
-                double at = Mouse.GetPosition(items).Y;
+                double at = Mouse.GetPosition(list).Y;
                 int target = 0;
-                foreach (UIElement e in items.Children)
+                foreach (UIElement e in list.Children)
                 {
                     var f = e as FrameworkElement;
                     if (e == box || f == null) continue;
-                    if (at > f.TranslatePoint(new Point(0, 0), items).Y + f.ActualHeight / 2) target++;
+                    if (at > f.TranslatePoint(new Point(0, 0), list).Y + f.ActualHeight / 2) target++;
                 }
-                Shift(box, target);
+                Shift(box, list, data, target);
             };
             roll.Tick += delegate { follow(); };
             grip.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)  // vor dem Knopf selbst, der sonst die Maus faengt
@@ -1039,7 +1039,7 @@ namespace HaTaskbar
                 if (!grip.CaptureMouse()) return;
                 dragging = true;
                 e.Handled = true;
-                for (DependencyObject o = items; o != null && view == null; o = System.Windows.Media.VisualTreeHelper.GetParent(o)) view = o as ScrollViewer;
+                for (DependencyObject o = list; o != null && view == null; o = System.Windows.Media.VisualTreeHelper.GetParent(o)) view = o as ScrollViewer;
                 box.SetResourceReference(Panel.BackgroundProperty, "Hover");
                 roll.Start();
             };
@@ -1051,33 +1051,33 @@ namespace HaTaskbar
                 dragging = false;
                 roll.Stop();
                 box.Background = null;
-                Later();
+                done();
             };
             grip.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
                 if (e.Key != Key.Up && e.Key != Key.Down) return;
                 e.Handled = true;
-                Shift(box, items.Children.IndexOf(box) + (e.Key == Key.Up ? -1 : 1));
+                Shift(box, list, data, list.Children.IndexOf(box) + (e.Key == Key.Up ? -1 : 1));
                 box.BringIntoView();
-                Later();
+                done();
             };
         }
 
         // Tauscht die Nachbarn um die gezogene Zeile herum. Die Zeile selbst bleibt im Baum, sonst verloere der Griff die Maus.
-        void Shift(StackPanel box, int target)
+        static void Shift<T>(Panel box, Panel list, List<T> data, int target)
         {
-            int at = items.Children.IndexOf(box);
-            target = Math.Max(0, Math.Min(Math.Min(items.Children.Count, cfg.Items.Count) - 1, target));
+            int at = list.Children.IndexOf(box);
+            target = Math.Max(0, Math.Min(Math.Min(list.Children.Count, data.Count) - 1, target));
             if (at < 0) return;
             while (at != target)
             {
                 int next = at + Math.Sign(target - at);
-                UIElement other = items.Children[next];
-                items.Children.RemoveAt(next);
-                items.Children.Insert(at, other);
-                Item swap = cfg.Items[next];
-                cfg.Items[next] = cfg.Items[at];
-                cfg.Items[at] = swap;
+                UIElement other = list.Children[next];
+                list.Children.RemoveAt(next);
+                list.Children.Insert(at, other);
+                T swap = data[next];
+                data[next] = data[at];
+                data[at] = swap;
                 at = next;
             }
         }

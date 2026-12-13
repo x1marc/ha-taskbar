@@ -82,7 +82,7 @@ What you can control in the panel. Only buttons the device supports are shown:
 | Cameras | Hover for the image, click to keep it open |
 
 - **Suggestions**: The button under **Values** lists suitable devices to tick, sorted by type, with up to five per type. Use the search next to it for all others.
-- **Groups**: Headings in the panel that expand and collapse with a click. Choose the group of a value under **Values → More → Group**. Rename, sort and remove groups under **Panel → Groups**, where **Use areas** also takes over the areas from Home Assistant. If a collapsed group contains a warning, it is shown next to the heading.
+- **Groups**: Headings in the panel that expand and collapse with a click. Choose the group of a value under **Values → More → Group**. Rename groups, sort them by the grip ≡ and remove them under **Panel → Groups**, where **Use areas** also takes over the areas from Home Assistant. If a collapsed group contains a warning, it is shown next to the heading.
 - **Quick search**: Ctrl+Alt+S, type a name or area, press Enter. It finds every device in Home Assistant, including those not in your list. The right side shows what Enter will do. Anything that cannot be switched opens in the browser. If another program already uses these keys, pick others under **Hotkeys**.
 - **Click in the taskbar switches** (off by default): under **Values → More** for lights, switches, fans, scenes, blinds, locks, music and vacuums. Values without this option still open the panel.
 - **Confirmation**: In the taskbar and the quick search, unlocking, opening garage doors, gates and doors, and buttons for restart or update need a second confirmation. A double-click does not count.

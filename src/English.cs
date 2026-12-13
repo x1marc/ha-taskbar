@@ -331,8 +331,6 @@ namespace HaTaskbar
             { "{0} in der Taskleiste zeigen", "Show {0} in the taskbar" },
             { "Name für {0}", "Name for {0}" },
             { "Entfernen", "Remove" },
-            { "Nach unten", "Move down" },
-            { "Nach oben", "Move up" },
             { "Weniger", "Less" },
             { "Mehr", "More" },
             { "Weitere Optionen für {0}", "More options for {0}" },

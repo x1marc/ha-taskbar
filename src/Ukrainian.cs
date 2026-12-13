@@ -332,8 +332,6 @@ namespace HaTaskbar
             { "{0} in der Taskleiste zeigen", "Показувати {0} на панелі завдань" },
             { "Name für {0}", "Назва для {0}" },
             { "Entfernen", "Вилучити" },
-            { "Nach unten", "Униз" },
-            { "Nach oben", "Угору" },
             { "Weniger", "Менше" },
             { "Mehr", "Більше" },
             { "Weitere Optionen für {0}", "Інші параметри для {0}" },
