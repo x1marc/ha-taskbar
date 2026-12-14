@@ -85,6 +85,12 @@ namespace HaTaskbar
                     ThreadPool.RegisterWaitForSingleObject(show,
                         delegate { app.Dispatcher.BeginInvoke(new Action(app.OpenSettings)); }, null, -1, false);
                 };
+                // Herunterfahren und Abmelden: Windows wartet nur, solange dieses Ereignis laeuft. Hinter Run() ist die App oft schon beendet.
+                app.SessionEnding += delegate
+                {
+                    app.Cfg.LastChance();
+                    if (app.Pc != null) app.Pc.Stop();
+                };
                 app.Run();
                 if (app.Pc != null) app.Pc.Stop();
                 app.Hub.Stop();

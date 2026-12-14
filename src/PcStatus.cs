@@ -20,7 +20,7 @@ namespace HaTaskbar
         Dictionary<string, object> sent = new Dictionary<string, object>();
         readonly PcSensors sensors = new PcSensors();
         readonly HashSet<string> registered = new HashSet<string>();  // seit dem Start angemeldet
-        bool locked, busy, asleep;
+        bool locked, busy, asleep, stopped;
         DateTime nextSlow = DateTime.MinValue;
         DateTime retry = DateTime.MinValue;
         readonly PcInbox inbox;
@@ -54,28 +54,30 @@ namespace HaTaskbar
 
         void OnPower(object s, PowerModeChangedEventArgs e)
         {
-            if (e.Mode == PowerModes.Suspend) { asleep = true; SayInactive(); }
+            if (e.Mode == PowerModes.Suspend) { asleep = true; SayInactive(2000); }
             if (e.Mode == PowerModes.Resume) { asleep = false; sent = new Dictionary<string, object>(); nextSlow = DateTime.MinValue; channel = null; }
         }
 
         public void Stop()
         {
+            if (stopped) return;
+            stopped = asleep = true;  // ein laufender Takt meldet danach nichts mehr
             timer.Stop();
             SystemEvents.SessionSwitch -= OnSession;
             SystemEvents.PowerModeChanged -= OnPower;
-            SayInactive();
+            SayInactive(4000);  // nach 5 Sekunden gilt die App beim Herunterfahren als haengend
             sensors.Stop();
         }
 
         // Beim Beenden, Herunterfahren und Energiesparen: "Aktiv" nicht auf An stehen lassen
-        void SayInactive()
+        void SayInactive(int wait)
         {
             string hook = cfg.PcEnabled ? Config.Unprotect(cfg.PcHook) : null;
             if (hook == null || !registered.Contains("aktiv")) return;
             string url = client.Address;
             var off = new[] { "aktiv", "mikrofon", "kamera", "bildschirm", "vollbild" }.Where(registered.Contains);
             var msg = PcSensors.Update(off.ToDictionary(id => id, id => (object)false));
-            try { Task.Run(() => Post(url, hook, msg)).Wait(2000); }
+            try { Task.Run(() => Post(url, hook, msg)).Wait(wait); }
             catch (AggregateException) { }
         }
 
@@ -142,7 +144,7 @@ namespace HaTaskbar
                     cfg.Save();
                 }
                 var diff = now.Where(kv => !last.ContainsKey(kv.Key) || !Equals(last[kv.Key], kv.Value)).ToDictionary(k => k.Key, k => k.Value);
-                if (diff.Count > 0)
+                if (diff.Count > 0 && !asleep)
                 {
                     await Post(url, hook, PcSensors.Update(diff));
                     foreach (var kv in diff) last[kv.Key] = kv.Value;
