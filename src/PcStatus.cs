@@ -69,14 +69,18 @@ namespace HaTaskbar
             sensors.Stop();
         }
 
-        // Beim Beenden, Herunterfahren und Energiesparen: "Aktiv" nicht auf An stehen lassen
+        // Was ein ausgeschalteter PC meldet. Speicherplatz, Akku und Lautstaerke stimmen auch dann noch.
+        static readonly Dictionary<string, object> Off = new Dictionary<string, object> {
+            { "aktiv", false }, { "mikrofon", false }, { "kamera", false }, { "bildschirm", false }, { "vollbild", false },
+            { "cpu", 0 }, { "ram", 0 }, { "download", 0 }, { "upload", 0 } };
+
+        // Beim Beenden, Herunterfahren und Energiesparen: keine alten Werte stehen lassen
         void SayInactive(int wait)
         {
             string hook = cfg.PcEnabled ? Config.Unprotect(cfg.PcHook) : null;
             if (hook == null || !registered.Contains("aktiv")) return;
             string url = client.Address;
-            var off = new[] { "aktiv", "mikrofon", "kamera", "bildschirm", "vollbild" }.Where(registered.Contains);
-            var msg = PcSensors.Update(off.ToDictionary(id => id, id => (object)false));
+            var msg = PcSensors.Update(Off.Where(kv => registered.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value));
             try { Task.Run(() => Post(url, hook, msg)).Wait(wait); }
             catch (AggregateException) { }
         }
