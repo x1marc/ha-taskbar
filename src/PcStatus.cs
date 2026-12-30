@@ -69,10 +69,11 @@ namespace HaTaskbar
             sensors.Stop();
         }
 
-        // Was ein ausgeschalteter PC meldet. Speicherplatz, Akku und Lautstaerke stimmen auch dann noch.
+        // Was ein ausgeschalteter PC meldet, null heisst unbekannt. Speicherplatz, Akku und Neustart stimmen auch dann noch.
         static readonly Dictionary<string, object> Off = new Dictionary<string, object> {
             { "aktiv", false }, { "mikrofon", false }, { "kamera", false }, { "bildschirm", false }, { "vollbild", false },
-            { "cpu", 0 }, { "ram", 0 }, { "download", 0 }, { "upload", 0 } };
+            { "cpu", 0 }, { "ram", 0 }, { "download", 0 }, { "upload", 0 },
+            { "programm", null }, { "lautstaerke", null }, { "stumm", null }, { "gesperrt", null }, { "laedt", null } };
 
         // Beim Beenden, Herunterfahren und Energiesparen: keine alten Werte stehen lassen
         void SayInactive(int wait)

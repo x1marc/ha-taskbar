@@ -106,7 +106,7 @@ What you can control in the panel. Only buttons the device supports are shown:
 
 ## Report the PC to Home Assistant
 
-Off by default, under **PC**. The PC then appears as a device with Active, Locked, Battery and Charging. You can add load, free disk space, network, microphone and camera in use, screen and full screen, volume, last restart, restart required, and the active program (name only, off by default). When the PC shuts down or goes to sleep, or when you quit the app, Active turns off and load and network go to 0.
+Off by default, under **PC**. The PC then appears as a device with Active, Locked, Battery and Charging. You can add load, free disk space, network, microphone and camera in use, screen and full screen, volume, last restart, restart required, and the active program (name only, off by default). When the PC shuts down or goes to sleep, or when you quit the app, Active, microphone, camera, screen and full screen turn off, load and network go to 0, and active program, volume, Muted, Locked and Charging become unknown.
 
 ## Messages and commands from Home Assistant
 
